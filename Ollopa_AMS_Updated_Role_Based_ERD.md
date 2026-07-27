@@ -1,0 +1,785 @@
+# Ollopa AMS — Master and Role-Based ERD Reference
+
+## Purpose
+
+This document is the team's ERD-only reference for the Ollopa Attendance Management System. It contains the master data model and the role-scoped ERDs for Intern, Supervisor, Admin, and Super Admin.
+
+A role-scoped ERD is a view of the same shared database. It does not represent a separate database. Entities are included when the role can directly read, create, update, delete, or operationally use their records.
+
+## ERD Scope Definitions
+
+| Scope | Meaning |
+|---|---|
+| Own | Records belonging to the signed-in user |
+| Team | Records connected to the supervisor through `supervisor_id` |
+| Organization | Authorized records across all departments and teams |
+| Configuration | Shared definitions such as departments, teams, shifts, leave types, and roles |
+| Write-only | The role can create a record but cannot directly read the collection |
+
+## Master ERD
+
+The master ERD contains all entities, fields, keys, and relationships used by the system.
+
+```mermaid
+erDiagram
+    ROLES {
+        string id PK
+        string role_name
+        number role_level
+        string description
+    }
+    DEPARTMENTS {
+        string id PK
+        string department_name
+        string description
+    }
+    TEAMS {
+        string id PK
+        string team_name
+        string department_id FK
+        string supervisor_id FK
+    }
+    USERS {
+        string uid PK
+        string employee_number
+        string first_name
+        string last_name
+        string email
+        string role_name
+        string department_id FK
+        string team_id FK
+        string supervisor_id FK
+        string shift_id FK
+        string status
+    }
+    USER_AUTHENTICATIONS {
+        string id PK
+        string user_id FK
+        string provider
+        string provider_user_id
+        boolean email_verified
+        timestamp last_login_at
+    }
+    SHIFTS {
+        string id PK
+        string shift_name
+        string start_time
+        string end_time
+        number grace_period_minutes
+        string department_id FK
+    }
+    SHIFT_SCHEDULES {
+        string id PK
+        string user_id FK
+        string shift_id FK
+        string effective_date
+        string end_date
+        string supervisor_id
+        string department_id
+        string team_id
+    }
+    ATTENDANCE {
+        string id PK
+        string user_id FK
+        string shift_id FK
+        string attendance_date
+        timestamp time_in
+        timestamp time_out
+        string status
+        number work_hours
+        number maximum_work_hours
+        string approved_leave_id FK
+        string leave_duration
+        string supervisor_id
+    }
+    LEAVE_TYPES {
+        string id PK
+        string leave_type_name
+        number max_days_per_year
+    }
+    LEAVE_REQUESTS {
+        string id PK
+        string user_id FK
+        string leave_type_id FK
+        string start_date
+        string end_date
+        number total_days
+        string leave_duration
+        string status
+        string approved_by FK
+        string supervisor_id
+    }
+    APPEALS {
+        string id PK
+        string user_id FK
+        string attendance_id FK
+        string appeal_type
+        string reason
+        string status
+        string reviewed_by FK
+        string supervisor_id
+    }
+    LOGS {
+        string id PK
+        string user_id FK
+        string action
+        string module
+        string record_id
+        timestamp created_at
+    }
+
+    ROLES ||--o{ USERS : "classifies"
+    DEPARTMENTS ||--o{ TEAMS : "contains"
+    DEPARTMENTS ||--o{ USERS : "contains"
+    DEPARTMENTS ||--o{ SHIFTS : "owns"
+    TEAMS ||--o{ USERS : "groups"
+    USERS ||--o{ USERS : "supervises"
+    USERS ||--o{ USER_AUTHENTICATIONS : "authenticates through"
+    USERS ||--o{ SHIFT_SCHEDULES : "receives"
+    SHIFTS ||--o{ SHIFT_SCHEDULES : "defines"
+    USERS ||--o{ ATTENDANCE : "records"
+    SHIFTS ||--o{ ATTENDANCE : "applies to"
+    USERS ||--o{ LEAVE_REQUESTS : "submits"
+    LEAVE_TYPES ||--o{ LEAVE_REQUESTS : "categorizes"
+    LEAVE_REQUESTS ||--o| ATTENDANCE : "caps half-day credit"
+    USERS ||--o{ LEAVE_REQUESTS : "approves"
+    USERS ||--o{ APPEALS : "submits"
+    ATTENDANCE ||--o{ APPEALS : "is disputed by"
+    USERS ||--o{ APPEALS : "reviews"
+    USERS ||--o{ LOGS : "generates"
+```
+
+## Entity Summary
+
+| Entity | ERD Purpose |
+|---|---|
+| `ROLES` | Defines system roles and their levels |
+| `DEPARTMENTS` | Represents organizational departments |
+| `TEAMS` | Groups users under a department and supervisor |
+| `USERS` | Stores workforce profile, assignment, role, and account status data |
+| `USER_AUTHENTICATIONS` | Stores authentication-provider metadata linked to a user |
+| `SHIFTS` | Defines reusable work schedules |
+| `SHIFT_SCHEDULES` | Assigns shifts to users for an effective date range |
+| `ATTENDANCE` | Stores daily time-in, time-out, status, and credited work hours |
+| `LEAVE_TYPES` | Defines available leave categories |
+| `LEAVE_REQUESTS` | Stores user leave requests and approval details |
+| `APPEALS` | Stores attendance correction or dispute requests |
+| `LOGS` | Stores operational activity records |
+
+## Key Relationship Summary
+
+| Parent Entity | Child Entity | Relationship |
+|---|---|---|
+| `ROLES` | `USERS` | A role classifies many users |
+| `DEPARTMENTS` | `TEAMS` | A department contains many teams |
+| `DEPARTMENTS` | `USERS` | A department contains many users |
+| `DEPARTMENTS` | `SHIFTS` | A department owns many shifts |
+| `TEAMS` | `USERS` | A team groups many users |
+| `USERS` | `USERS` | A supervisor may supervise many users |
+| `USERS` | `USER_AUTHENTICATIONS` | A user authenticates through one or more providers |
+| `USERS` | `SHIFT_SCHEDULES` | A user may receive many shift assignments |
+| `SHIFTS` | `SHIFT_SCHEDULES` | A shift may define many assignments |
+| `USERS` | `ATTENDANCE` | A user may record many attendance entries |
+| `SHIFTS` | `ATTENDANCE` | A shift may apply to many attendance entries |
+| `USERS` | `LEAVE_REQUESTS` | A user may submit and approve leave requests |
+| `LEAVE_TYPES` | `LEAVE_REQUESTS` | A leave type categorizes many requests |
+| `LEAVE_REQUESTS` | `ATTENDANCE` | An approved half-day leave may cap attendance credit |
+| `USERS` | `APPEALS` | A user may submit and review appeals |
+| `ATTENDANCE` | `APPEALS` | An attendance record may be disputed by appeals |
+| `USERS` | `LOGS` | A user may generate many log records |
+
+---
+
+# Role-Based ERDs
+
+## Intern ERD
+
+**Scope:** Own records and assigned configuration.
+
+```mermaid
+erDiagram
+    DEPARTMENTS {
+        string id PK
+        string department_name
+        string description
+    }
+    TEAMS {
+        string id PK
+        string team_name
+        string department_id FK
+        string supervisor_id FK
+    }
+    USERS {
+        string uid PK
+        string employee_number
+        string first_name
+        string last_name
+        string email
+        string role_name
+        string department_id FK
+        string team_id FK
+        string supervisor_id FK
+        string shift_id FK
+        string status
+    }
+    USER_AUTHENTICATIONS {
+        string id PK
+        string user_id FK
+        string provider
+        string provider_user_id
+        boolean email_verified
+        timestamp last_login_at
+    }
+    SHIFTS {
+        string id PK
+        string shift_name
+        string start_time
+        string end_time
+        number grace_period_minutes
+        string department_id FK
+    }
+    SHIFT_SCHEDULES {
+        string id PK
+        string user_id FK
+        string shift_id FK
+        string effective_date
+        string end_date
+        string supervisor_id
+        string department_id
+        string team_id
+    }
+    ATTENDANCE {
+        string id PK
+        string user_id FK
+        string shift_id FK
+        string attendance_date
+        timestamp time_in
+        timestamp time_out
+        string status
+        number work_hours
+        number maximum_work_hours
+        string approved_leave_id FK
+        string leave_duration
+        string supervisor_id
+    }
+    LEAVE_TYPES {
+        string id PK
+        string leave_type_name
+        number max_days_per_year
+    }
+    LEAVE_REQUESTS {
+        string id PK
+        string user_id FK
+        string leave_type_id FK
+        string start_date
+        string end_date
+        number total_days
+        string leave_duration
+        string status
+        string approved_by FK
+        string supervisor_id
+    }
+    APPEALS {
+        string id PK
+        string user_id FK
+        string attendance_id FK
+        string appeal_type
+        string reason
+        string status
+        string reviewed_by FK
+        string supervisor_id
+    }
+    LOGS {
+        string id PK
+        string user_id FK
+        string action
+        string module
+        string record_id
+        timestamp created_at
+    }
+
+    DEPARTMENTS ||--o{ TEAMS : "contains"
+    DEPARTMENTS ||--o{ USERS : "contains"
+    DEPARTMENTS ||--o{ SHIFTS : "owns"
+    TEAMS ||--o{ USERS : "groups"
+    USERS ||--o{ USER_AUTHENTICATIONS : "authenticates through"
+    USERS ||--o{ SHIFT_SCHEDULES : "receives"
+    SHIFTS ||--o{ SHIFT_SCHEDULES : "defines"
+    USERS ||--o{ ATTENDANCE : "records"
+    SHIFTS ||--o{ ATTENDANCE : "applies to"
+    USERS ||--o{ LEAVE_REQUESTS : "submits"
+    LEAVE_TYPES ||--o{ LEAVE_REQUESTS : "categorizes"
+    LEAVE_REQUESTS ||--o| ATTENDANCE : "caps half-day credit"
+    USERS ||--o{ APPEALS : "submits"
+    ATTENDANCE ||--o{ APPEALS : "is disputed by"
+    USERS ||--o{ LOGS : "generates"
+```
+
+### Intern ERD Permissions
+
+| Entity | Scope | Create | Read | Update | Delete |
+|---|---|:---:|:---:|:---:|:---:|
+| `USERS` | Own profile | — | ✓ | Safe profile fields | — |
+| `USER_AUTHENTICATIONS` | Own authentication records | ✓ | ✓ | ✓ | ✓ |
+| `DEPARTMENTS` | Assigned department | — | ✓ | — | — |
+| `TEAMS` | Assigned team | — | ✓ | — | — |
+| `SHIFTS` | Assigned shift | — | ✓ | — | — |
+| `SHIFT_SCHEDULES` | Own assignments | — | ✓ | — | — |
+| `ATTENDANCE` | Own records | Clock in | ✓ | Clock out | — |
+| `LEAVE_TYPES` | Configuration | — | ✓ | — | — |
+| `LEAVE_REQUESTS` | Own requests | ✓ | ✓ | — | Pending only |
+| `APPEALS` | Own appeals | ✓ | ✓ | — | Pending only |
+| `LOGS` | Own operational events | ✓ | — | — | — |
+
+## Supervisor ERD
+
+**Scope:** Own records, assigned configuration, and direct-report team records.
+
+```mermaid
+erDiagram
+    DEPARTMENTS {
+        string id PK
+        string department_name
+        string description
+    }
+    TEAMS {
+        string id PK
+        string team_name
+        string department_id FK
+        string supervisor_id FK
+    }
+    USERS {
+        string uid PK
+        string employee_number
+        string first_name
+        string last_name
+        string email
+        string role_name
+        string department_id FK
+        string team_id FK
+        string supervisor_id FK
+        string shift_id FK
+        string status
+    }
+    USER_AUTHENTICATIONS {
+        string id PK
+        string user_id FK
+        string provider
+        string provider_user_id
+        boolean email_verified
+        timestamp last_login_at
+    }
+    SHIFTS {
+        string id PK
+        string shift_name
+        string start_time
+        string end_time
+        number grace_period_minutes
+        string department_id FK
+    }
+    SHIFT_SCHEDULES {
+        string id PK
+        string user_id FK
+        string shift_id FK
+        string effective_date
+        string end_date
+        string supervisor_id
+        string department_id
+        string team_id
+    }
+    ATTENDANCE {
+        string id PK
+        string user_id FK
+        string shift_id FK
+        string attendance_date
+        timestamp time_in
+        timestamp time_out
+        string status
+        number work_hours
+        number maximum_work_hours
+        string approved_leave_id FK
+        string leave_duration
+        string supervisor_id
+    }
+    LEAVE_TYPES {
+        string id PK
+        string leave_type_name
+        number max_days_per_year
+    }
+    LEAVE_REQUESTS {
+        string id PK
+        string user_id FK
+        string leave_type_id FK
+        string start_date
+        string end_date
+        number total_days
+        string leave_duration
+        string status
+        string approved_by FK
+        string supervisor_id
+    }
+    APPEALS {
+        string id PK
+        string user_id FK
+        string attendance_id FK
+        string appeal_type
+        string reason
+        string status
+        string reviewed_by FK
+        string supervisor_id
+    }
+    LOGS {
+        string id PK
+        string user_id FK
+        string action
+        string module
+        string record_id
+        timestamp created_at
+    }
+
+    DEPARTMENTS ||--o{ TEAMS : "contains"
+    DEPARTMENTS ||--o{ USERS : "contains"
+    DEPARTMENTS ||--o{ SHIFTS : "owns"
+    TEAMS ||--o{ USERS : "groups"
+    USERS ||--o{ USERS : "supervises"
+    USERS ||--o{ USER_AUTHENTICATIONS : "authenticates through"
+    USERS ||--o{ SHIFT_SCHEDULES : "receives"
+    SHIFTS ||--o{ SHIFT_SCHEDULES : "defines"
+    USERS ||--o{ ATTENDANCE : "records"
+    SHIFTS ||--o{ ATTENDANCE : "applies to"
+    USERS ||--o{ LEAVE_REQUESTS : "submits"
+    LEAVE_TYPES ||--o{ LEAVE_REQUESTS : "categorizes"
+    LEAVE_REQUESTS ||--o| ATTENDANCE : "caps half-day credit"
+    USERS ||--o{ LEAVE_REQUESTS : "approves"
+    USERS ||--o{ APPEALS : "submits"
+    ATTENDANCE ||--o{ APPEALS : "is disputed by"
+    USERS ||--o{ APPEALS : "reviews"
+    USERS ||--o{ LOGS : "generates"
+```
+
+### Supervisor ERD Permissions
+
+| Entity | Scope | Create | Read | Update | Delete |
+|---|---|:---:|:---:|:---:|:---:|
+| `USERS` | Own profile and direct reports | — | ✓ | Own safe fields | — |
+| `USER_AUTHENTICATIONS` | Own authentication records | ✓ | ✓ | ✓ | ✓ |
+| `DEPARTMENTS` | Assigned configuration | — | ✓ | — | — |
+| `TEAMS` | Own and supervised teams | — | ✓ | — | — |
+| `SHIFTS` | Assigned/team configuration | — | ✓ | — | — |
+| `SHIFT_SCHEDULES` | Own and team assignments | Team | ✓ | Team | Team |
+| `ATTENDANCE` | Own and team records | Own clock in | ✓ | Own clock out | — |
+| `LEAVE_TYPES` | Configuration | — | ✓ | — | — |
+| `LEAVE_REQUESTS` | Own and team requests | Own | ✓ | Team decisions | Own pending |
+| `APPEALS` | Own and team appeals | Own | ✓ | Team decisions | Own pending |
+| `LOGS` | Own operational events | ✓ | — | — | — |
+
+## Admin ERD
+
+**Scope:** Organization-wide data, except protected Super Admin account changes. Role definitions are read-only.
+
+```mermaid
+erDiagram
+    ROLES {
+        string id PK
+        string role_name
+        number role_level
+        string description
+    }
+    DEPARTMENTS {
+        string id PK
+        string department_name
+        string description
+    }
+    TEAMS {
+        string id PK
+        string team_name
+        string department_id FK
+        string supervisor_id FK
+    }
+    USERS {
+        string uid PK
+        string employee_number
+        string first_name
+        string last_name
+        string email
+        string role_name
+        string department_id FK
+        string team_id FK
+        string supervisor_id FK
+        string shift_id FK
+        string status
+    }
+    USER_AUTHENTICATIONS {
+        string id PK
+        string user_id FK
+        string provider
+        string provider_user_id
+        boolean email_verified
+        timestamp last_login_at
+    }
+    SHIFTS {
+        string id PK
+        string shift_name
+        string start_time
+        string end_time
+        number grace_period_minutes
+        string department_id FK
+    }
+    SHIFT_SCHEDULES {
+        string id PK
+        string user_id FK
+        string shift_id FK
+        string effective_date
+        string end_date
+        string supervisor_id
+        string department_id
+        string team_id
+    }
+    ATTENDANCE {
+        string id PK
+        string user_id FK
+        string shift_id FK
+        string attendance_date
+        timestamp time_in
+        timestamp time_out
+        string status
+        number work_hours
+        number maximum_work_hours
+        string approved_leave_id FK
+        string leave_duration
+        string supervisor_id
+    }
+    LEAVE_TYPES {
+        string id PK
+        string leave_type_name
+        number max_days_per_year
+    }
+    LEAVE_REQUESTS {
+        string id PK
+        string user_id FK
+        string leave_type_id FK
+        string start_date
+        string end_date
+        number total_days
+        string leave_duration
+        string status
+        string approved_by FK
+        string supervisor_id
+    }
+    APPEALS {
+        string id PK
+        string user_id FK
+        string attendance_id FK
+        string appeal_type
+        string reason
+        string status
+        string reviewed_by FK
+        string supervisor_id
+    }
+    LOGS {
+        string id PK
+        string user_id FK
+        string action
+        string module
+        string record_id
+        timestamp created_at
+    }
+
+    ROLES ||--o{ USERS : "classifies"
+    DEPARTMENTS ||--o{ TEAMS : "contains"
+    DEPARTMENTS ||--o{ USERS : "contains"
+    DEPARTMENTS ||--o{ SHIFTS : "owns"
+    TEAMS ||--o{ USERS : "groups"
+    USERS ||--o{ USERS : "supervises"
+    USERS ||--o{ USER_AUTHENTICATIONS : "authenticates through"
+    USERS ||--o{ SHIFT_SCHEDULES : "receives"
+    SHIFTS ||--o{ SHIFT_SCHEDULES : "defines"
+    USERS ||--o{ ATTENDANCE : "records"
+    SHIFTS ||--o{ ATTENDANCE : "applies to"
+    USERS ||--o{ LEAVE_REQUESTS : "submits"
+    LEAVE_TYPES ||--o{ LEAVE_REQUESTS : "categorizes"
+    LEAVE_REQUESTS ||--o| ATTENDANCE : "caps half-day credit"
+    USERS ||--o{ LEAVE_REQUESTS : "approves"
+    USERS ||--o{ APPEALS : "submits"
+    ATTENDANCE ||--o{ APPEALS : "is disputed by"
+    USERS ||--o{ APPEALS : "reviews"
+    USERS ||--o{ LOGS : "generates"
+```
+
+### Admin ERD Permissions
+
+| Entity | Scope | Create | Read | Update | Delete |
+|---|---|:---:|:---:|:---:|:---:|
+| `ROLES` | Configuration | — | ✓ | — | — |
+| `USERS` | Organization except protected Super Admin changes | ✓ | ✓ | ✓ | — |
+| `USER_AUTHENTICATIONS` | Organization read; own writes | Own | ✓ | Own | Own |
+| `DEPARTMENTS` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `TEAMS` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `SHIFTS` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `SHIFT_SCHEDULES` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `ATTENDANCE` | Organization | Own clock in | ✓ | Own clock out and corrections | — |
+| `LEAVE_TYPES` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `LEAVE_REQUESTS` | Organization | Own | ✓ | Decision fields | Own pending |
+| `APPEALS` | Organization | Own | ✓ | Decision fields | Own pending |
+| `LOGS` | Organization | Own events | ✓ | — | — |
+
+## Super Admin ERD
+
+**Scope:** Complete organization-wide model and role configuration.
+
+```mermaid
+erDiagram
+    ROLES {
+        string id PK
+        string role_name
+        number role_level
+        string description
+    }
+    DEPARTMENTS {
+        string id PK
+        string department_name
+        string description
+    }
+    TEAMS {
+        string id PK
+        string team_name
+        string department_id FK
+        string supervisor_id FK
+    }
+    USERS {
+        string uid PK
+        string employee_number
+        string first_name
+        string last_name
+        string email
+        string role_name
+        string department_id FK
+        string team_id FK
+        string supervisor_id FK
+        string shift_id FK
+        string status
+    }
+    USER_AUTHENTICATIONS {
+        string id PK
+        string user_id FK
+        string provider
+        string provider_user_id
+        boolean email_verified
+        timestamp last_login_at
+    }
+    SHIFTS {
+        string id PK
+        string shift_name
+        string start_time
+        string end_time
+        number grace_period_minutes
+        string department_id FK
+    }
+    SHIFT_SCHEDULES {
+        string id PK
+        string user_id FK
+        string shift_id FK
+        string effective_date
+        string end_date
+        string supervisor_id
+        string department_id
+        string team_id
+    }
+    ATTENDANCE {
+        string id PK
+        string user_id FK
+        string shift_id FK
+        string attendance_date
+        timestamp time_in
+        timestamp time_out
+        string status
+        number work_hours
+        number maximum_work_hours
+        string approved_leave_id FK
+        string leave_duration
+        string supervisor_id
+    }
+    LEAVE_TYPES {
+        string id PK
+        string leave_type_name
+        number max_days_per_year
+    }
+    LEAVE_REQUESTS {
+        string id PK
+        string user_id FK
+        string leave_type_id FK
+        string start_date
+        string end_date
+        number total_days
+        string leave_duration
+        string status
+        string approved_by FK
+        string supervisor_id
+    }
+    APPEALS {
+        string id PK
+        string user_id FK
+        string attendance_id FK
+        string appeal_type
+        string reason
+        string status
+        string reviewed_by FK
+        string supervisor_id
+    }
+    LOGS {
+        string id PK
+        string user_id FK
+        string action
+        string module
+        string record_id
+        timestamp created_at
+    }
+
+    ROLES ||--o{ USERS : "classifies"
+    DEPARTMENTS ||--o{ TEAMS : "contains"
+    DEPARTMENTS ||--o{ USERS : "contains"
+    DEPARTMENTS ||--o{ SHIFTS : "owns"
+    TEAMS ||--o{ USERS : "groups"
+    USERS ||--o{ USERS : "supervises"
+    USERS ||--o{ USER_AUTHENTICATIONS : "authenticates through"
+    USERS ||--o{ SHIFT_SCHEDULES : "receives"
+    SHIFTS ||--o{ SHIFT_SCHEDULES : "defines"
+    USERS ||--o{ ATTENDANCE : "records"
+    SHIFTS ||--o{ ATTENDANCE : "applies to"
+    USERS ||--o{ LEAVE_REQUESTS : "submits"
+    LEAVE_TYPES ||--o{ LEAVE_REQUESTS : "categorizes"
+    LEAVE_REQUESTS ||--o| ATTENDANCE : "caps half-day credit"
+    USERS ||--o{ LEAVE_REQUESTS : "approves"
+    USERS ||--o{ APPEALS : "submits"
+    ATTENDANCE ||--o{ APPEALS : "is disputed by"
+    USERS ||--o{ APPEALS : "reviews"
+    USERS ||--o{ LOGS : "generates"
+```
+
+### Super Admin ERD Permissions
+
+| Entity | Scope | Create | Read | Update | Delete |
+|---|---|:---:|:---:|:---:|:---:|
+| `ROLES` | Configuration | ✓ | ✓ | ✓ | ✓ |
+| `USERS` | Organization | ✓ | ✓ | ✓ | — |
+| `USER_AUTHENTICATIONS` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `DEPARTMENTS` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `TEAMS` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `SHIFTS` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `SHIFT_SCHEDULES` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `ATTENDANCE` | Organization | Own clock in | ✓ | Own clock out and corrections | — |
+| `LEAVE_TYPES` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `LEAVE_REQUESTS` | Organization | Own | ✓ | Decision fields | Own pending |
+| `APPEALS` | Organization | Own | ✓ | Decision fields | Own pending |
+| `LOGS` | Organization | Own events | ✓ | — | — |
+
+## ERD Consistency Rules
+
+1. All role-based ERDs use the exact entity names and fields defined in the master ERD.
+2. Foreign-key fields retain the same names across every diagram.
+3. A role-based diagram may omit inaccessible entities or relationships, but it must not create a different data model.
+4. `USERS.uid` is the primary identifier for a user.
+5. `supervisor_id`, `department_id`, and `team_id` provide role and scope connections.
+6. `LOGS` remains append-only for operational history.
+7. User, attendance, and log records should follow a retention-first approach rather than hard deletion.
+8. Pending leave requests and appeals may be deleted only by their owner, according to the role permission rules.
