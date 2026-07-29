@@ -52,6 +52,25 @@ erDiagram
         string shift_id FK
         string status
     }
+    USER_IMAGES {
+        string id PK
+        string user_id FK
+        string image_url
+        string source_provider
+        boolean is_primary
+        timestamp created_at
+        timestamp updated_at
+    }
+    INTERNSHIP_ASSIGNMENTS {
+        string id PK
+        string user_id FK
+        string start_date
+        string end_date
+        number daily_required_hours
+        string status
+        timestamp created_at
+        timestamp updated_at
+    }
     USER_AUTHENTICATIONS {
         string id PK
         string user_id FK
@@ -171,6 +190,8 @@ erDiagram
     DEPARTMENTS ||--o{ SHIFTS : "owns"
     TEAMS ||--o{ USERS : "groups"
     USERS ||--o{ USERS : "supervises"
+    USERS ||--o{ USER_IMAGES : "has images"
+    USERS ||--o{ INTERNSHIP_ASSIGNMENTS : "receives"
     USERS ||--o{ USER_AUTHENTICATIONS : "authenticates through"
     USERS ||--o{ SHIFT_SCHEDULES : "receives"
     SHIFTS ||--o{ SHIFT_SCHEDULES : "defines"
@@ -200,6 +221,8 @@ erDiagram
 | `DEPARTMENTS` | Represents organizational departments |
 | `TEAMS` | Groups users under a department and supervisor |
 | `USERS` | Stores workforce profile, assignment, role, and account status data |
+| `USER_IMAGES` | Stores user image URLs and their source; supports one designated primary image per user |
+| `INTERNSHIP_ASSIGNMENTS` | Stores each intern's approved start/end dates and daily required-hour rule |
 | `USER_AUTHENTICATIONS` | Stores authentication-provider metadata linked to a user |
 | `SHIFTS` | Defines reusable work schedules |
 | `SHIFT_SCHEDULES` | Assigns shifts to users for an effective date range |
@@ -212,6 +235,20 @@ erDiagram
 | `TIME_MOTION_ENTRIES` | Stores hourly work activities and notes linked to an attendance record |
 | `LOGS` | Stores operational activity records |
 
+### User Image
+
+User images are stored in `USER_IMAGES`, not as a column on `USERS`. `image_url` stores the controlled file URL or the Google Sign-In profile image URL; AMS does not store image binary data in the database. `source_provider` identifies the source, such as `google` or `ams_upload`, and `is_primary` selects the image displayed in the Intern interface. Enforce at most one primary image per user and use the default application avatar when no primary image exists.
+
+### Remaining Hours Calculation
+
+Remaining Hours is derived and must not be stored as a duplicate field. The active `INTERNSHIP_ASSIGNMENTS.start_date` and `end_date` define the approved internship period.
+
+`planned_required_hours = eligible_dates_between(start_date, end_date) × daily_required_hours`
+
+`remaining_hours = max(0, planned_required_hours - sum(credited ATTENDANCE.work_hours))`
+
+Eligible dates follow the assigned work schedule and approved non-working-day rules. The calculation must document whether weekends, holidays, approved leave, partial days, missing time-outs, and dates outside the active assignment are excluded.
+
 ## Key Relationship Summary
 
 | Parent Entity | Child Entity | Relationship |
@@ -222,6 +259,8 @@ erDiagram
 | `DEPARTMENTS` | `SHIFTS` | A department owns many shifts |
 | `TEAMS` | `USERS` | A team groups many users |
 | `USERS` | `USERS` | A supervisor may supervise many users |
+| `USERS` | `USER_IMAGES` | A user may have multiple image records but at most one primary image |
+| `USERS` | `INTERNSHIP_ASSIGNMENTS` | A user may have multiple historical internship assignments but only one active assignment for the same period |
 | `USERS` | `USER_AUTHENTICATIONS` | A user authenticates through one or more providers |
 | `USERS` | `SHIFT_SCHEDULES` | A user may receive many shift assignments |
 | `SHIFTS` | `SHIFT_SCHEDULES` | A shift may define many assignments |
@@ -274,6 +313,25 @@ erDiagram
         string shift_id FK
         string status
     }
+    USER_IMAGES {
+        string id PK
+        string user_id FK
+        string image_url
+        string source_provider
+        boolean is_primary
+        timestamp created_at
+        timestamp updated_at
+    }
+    INTERNSHIP_ASSIGNMENTS {
+        string id PK
+        string user_id FK
+        string start_date
+        string end_date
+        number daily_required_hours
+        string status
+        timestamp created_at
+        timestamp updated_at
+    }
     USER_AUTHENTICATIONS {
         string id PK
         string user_id FK
@@ -391,6 +449,8 @@ erDiagram
     DEPARTMENTS ||--o{ USERS : "contains"
     DEPARTMENTS ||--o{ SHIFTS : "owns"
     TEAMS ||--o{ USERS : "groups"
+    USERS ||--o{ USER_IMAGES : "has images"
+    USERS ||--o{ INTERNSHIP_ASSIGNMENTS : "receives"
     USERS ||--o{ USER_AUTHENTICATIONS : "authenticates through"
     USERS ||--o{ SHIFT_SCHEDULES : "receives"
     SHIFTS ||--o{ SHIFT_SCHEDULES : "defines"
@@ -415,6 +475,8 @@ erDiagram
 | Entity | Scope | Create | Read | Update | Delete |
 |---|---|:---:|:---:|:---:|:---:|
 | `USERS` | Own profile | — | ✓ | Safe profile fields | — |
+| `USER_IMAGES` | Own images | ✓ | ✓ | ✓ | Own images |
+| `INTERNSHIP_ASSIGNMENTS` | Own assignment | — | ✓ | — | — |
 | `USER_AUTHENTICATIONS` | Own authentication records | ✓ | ✓ | ✓ | ✓ |
 | `DEPARTMENTS` | Assigned department | — | ✓ | — | — |
 | `TEAMS` | Assigned team | — | ✓ | — | — |
@@ -458,6 +520,25 @@ erDiagram
         string supervisor_id FK
         string shift_id FK
         string status
+    }
+    USER_IMAGES {
+        string id PK
+        string user_id FK
+        string image_url
+        string source_provider
+        boolean is_primary
+        timestamp created_at
+        timestamp updated_at
+    }
+    INTERNSHIP_ASSIGNMENTS {
+        string id PK
+        string user_id FK
+        string start_date
+        string end_date
+        number daily_required_hours
+        string status
+        timestamp created_at
+        timestamp updated_at
     }
     USER_AUTHENTICATIONS {
         string id PK
@@ -577,6 +658,8 @@ erDiagram
     DEPARTMENTS ||--o{ SHIFTS : "owns"
     TEAMS ||--o{ USERS : "groups"
     USERS ||--o{ USERS : "supervises"
+    USERS ||--o{ USER_IMAGES : "has images"
+    USERS ||--o{ INTERNSHIP_ASSIGNMENTS : "receives"
     USERS ||--o{ USER_AUTHENTICATIONS : "authenticates through"
     USERS ||--o{ SHIFT_SCHEDULES : "receives"
     SHIFTS ||--o{ SHIFT_SCHEDULES : "defines"
@@ -603,6 +686,8 @@ erDiagram
 | Entity | Scope | Create | Read | Update | Delete |
 |---|---|:---:|:---:|:---:|:---:|
 | `USERS` | Own profile and direct reports | — | ✓ | Own safe fields | — |
+| `USER_IMAGES` | Own and direct-report images | Own | ✓ | Own | Own |
+| `INTERNSHIP_ASSIGNMENTS` | Own and team assignments | Team | ✓ | Team | Team |
 | `USER_AUTHENTICATIONS` | Own authentication records | ✓ | ✓ | ✓ | ✓ |
 | `DEPARTMENTS` | Assigned configuration | — | ✓ | — | — |
 | `TEAMS` | Own and supervised teams | — | ✓ | — | — |
@@ -653,6 +738,25 @@ erDiagram
         string shift_id FK
         string status
     }
+    USER_IMAGES {
+        string id PK
+        string user_id FK
+        string image_url
+        string source_provider
+        boolean is_primary
+        timestamp created_at
+        timestamp updated_at
+    }
+    INTERNSHIP_ASSIGNMENTS {
+        string id PK
+        string user_id FK
+        string start_date
+        string end_date
+        number daily_required_hours
+        string status
+        timestamp created_at
+        timestamp updated_at
+    }
     USER_AUTHENTICATIONS {
         string id PK
         string user_id FK
@@ -772,6 +876,8 @@ erDiagram
     DEPARTMENTS ||--o{ SHIFTS : "owns"
     TEAMS ||--o{ USERS : "groups"
     USERS ||--o{ USERS : "supervises"
+    USERS ||--o{ USER_IMAGES : "has images"
+    USERS ||--o{ INTERNSHIP_ASSIGNMENTS : "receives"
     USERS ||--o{ USER_AUTHENTICATIONS : "authenticates through"
     USERS ||--o{ SHIFT_SCHEDULES : "receives"
     SHIFTS ||--o{ SHIFT_SCHEDULES : "defines"
@@ -799,6 +905,8 @@ erDiagram
 |---|---|:---:|:---:|:---:|:---:|
 | `ROLES` | Configuration | — | ✓ | — | — |
 | `USERS` | Organization except protected Super Admin changes | ✓ | ✓ | ✓ | — |
+| `USER_IMAGES` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `INTERNSHIP_ASSIGNMENTS` | Organization | ✓ | ✓ | ✓ | ✓ |
 | `USER_AUTHENTICATIONS` | Organization read; own writes | Own | ✓ | Own | Own |
 | `DEPARTMENTS` | Organization | ✓ | ✓ | ✓ | ✓ |
 | `TEAMS` | Organization | ✓ | ✓ | ✓ | ✓ |
@@ -849,6 +957,25 @@ erDiagram
         string shift_id FK
         string status
     }
+    USER_IMAGES {
+        string id PK
+        string user_id FK
+        string image_url
+        string source_provider
+        boolean is_primary
+        timestamp created_at
+        timestamp updated_at
+    }
+    INTERNSHIP_ASSIGNMENTS {
+        string id PK
+        string user_id FK
+        string start_date
+        string end_date
+        number daily_required_hours
+        string status
+        timestamp created_at
+        timestamp updated_at
+    }
     USER_AUTHENTICATIONS {
         string id PK
         string user_id FK
@@ -968,6 +1095,8 @@ erDiagram
     DEPARTMENTS ||--o{ SHIFTS : "owns"
     TEAMS ||--o{ USERS : "groups"
     USERS ||--o{ USERS : "supervises"
+    USERS ||--o{ USER_IMAGES : "has images"
+    USERS ||--o{ INTERNSHIP_ASSIGNMENTS : "receives"
     USERS ||--o{ USER_AUTHENTICATIONS : "authenticates through"
     USERS ||--o{ SHIFT_SCHEDULES : "receives"
     SHIFTS ||--o{ SHIFT_SCHEDULES : "defines"
@@ -995,6 +1124,8 @@ erDiagram
 |---|---|:---:|:---:|:---:|:---:|
 | `ROLES` | Configuration | ✓ | ✓ | ✓ | ✓ |
 | `USERS` | Organization | ✓ | ✓ | ✓ | — |
+| `USER_IMAGES` | Organization | ✓ | ✓ | ✓ | ✓ |
+| `INTERNSHIP_ASSIGNMENTS` | Organization | ✓ | ✓ | ✓ | ✓ |
 | `USER_AUTHENTICATIONS` | Organization | ✓ | ✓ | ✓ | ✓ |
 | `DEPARTMENTS` | Organization | ✓ | ✓ | ✓ | ✓ |
 | `TEAMS` | Organization | ✓ | ✓ | ✓ | ✓ |
@@ -1019,6 +1150,10 @@ erDiagram
 6. `LOGS` remains append-only for operational history.
 7. User, attendance, and log records should follow a retention-first approach rather than hard deletion.
 8. Pending leave requests and appeals may be deleted only by their owner, according to the role permission rules.
+9. User image URLs belong in `USER_IMAGES`; `USERS` must not duplicate the image URL.
+10. Enforce at most one `USER_IMAGES.is_primary = true` record per user.
+11. Remaining Hours is calculated from the applicable `INTERNSHIP_ASSIGNMENTS` date range and daily-hour rule minus credited attendance hours; it is not stored as a field.
+12. Prevent overlapping active internship assignments for the same user unless the business explicitly supports them.
 9. `TIME_MOTION_ENTRIES` must belong to both a user and the attendance record for the active work session.
 10. `LEAVE_REQUEST_ATTACHMENTS` must belong to a leave request, and `uploaded_by` must identify the user who uploaded the file.
 11. Deleting a leave request must also remove or archive its attachment metadata and stored files according to the system retention policy.
