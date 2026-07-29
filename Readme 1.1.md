@@ -105,9 +105,11 @@ erDiagram
         string end_date
         number total_days
         string leave_duration
+        string reason
         string status
         string approved_by FK
         string supervisor_id
+        timestamp submitted_at
     }
     LEAVE_REQUEST_ATTACHMENTS {
         string id PK
@@ -128,6 +130,19 @@ erDiagram
         string status
         string reviewed_by FK
         string supervisor_id
+        timestamp submitted_at
+        timestamp review_started_at
+        timestamp decided_at
+    }
+    APPEAL_ATTACHMENTS {
+        string id PK
+        string appeal_id FK
+        string uploaded_by FK
+        string file_name
+        string file_url
+        string file_type
+        number file_size_bytes
+        timestamp uploaded_at
     }
     TIME_MOTION_ENTRIES {
         string id PK
@@ -170,6 +185,8 @@ erDiagram
     USERS ||--o{ APPEALS : "submits"
     ATTENDANCE ||--o{ APPEALS : "is disputed by"
     USERS ||--o{ APPEALS : "reviews"
+    APPEALS ||--o{ APPEAL_ATTACHMENTS : "has"
+    USERS ||--o{ APPEAL_ATTACHMENTS : "uploads"
     USERS ||--o{ TIME_MOTION_ENTRIES : "records"
     ATTENDANCE ||--o{ TIME_MOTION_ENTRIES : "contains"
     USERS ||--o{ LOGS : "generates"
@@ -191,6 +208,7 @@ erDiagram
 | `LEAVE_REQUESTS` | Stores user leave requests and approval details |
 | `LEAVE_REQUEST_ATTACHMENTS` | Stores uploaded supporting files for leave requests |
 | `APPEALS` | Stores attendance correction or dispute requests |
+| `APPEAL_ATTACHMENTS` | Stores uploaded supporting files for attendance appeals |
 | `TIME_MOTION_ENTRIES` | Stores hourly work activities and notes linked to an attendance record |
 | `LOGS` | Stores operational activity records |
 
@@ -216,6 +234,8 @@ erDiagram
 | `USERS` | `LEAVE_REQUEST_ATTACHMENTS` | A user may upload many leave-request files |
 | `USERS` | `APPEALS` | A user may submit and review appeals |
 | `ATTENDANCE` | `APPEALS` | An attendance record may be disputed by appeals |
+| `APPEALS` | `APPEAL_ATTACHMENTS` | An appeal may have many supporting files |
+| `USERS` | `APPEAL_ATTACHMENTS` | A user may upload many appeal files |
 | `USERS` | `TIME_MOTION_ENTRIES` | A user may record many time-and-motion entries |
 | `ATTENDANCE` | `TIME_MOTION_ENTRIES` | An attendance record may contain many time-and-motion entries |
 | `USERS` | `LOGS` | A user may generate many log records |
@@ -307,9 +327,11 @@ erDiagram
         string end_date
         number total_days
         string leave_duration
+        string reason
         string status
         string approved_by FK
         string supervisor_id
+        timestamp submitted_at
     }
     LEAVE_REQUEST_ATTACHMENTS {
         string id PK
@@ -330,6 +352,19 @@ erDiagram
         string status
         string reviewed_by FK
         string supervisor_id
+        timestamp submitted_at
+        timestamp review_started_at
+        timestamp decided_at
+    }
+    APPEAL_ATTACHMENTS {
+        string id PK
+        string appeal_id FK
+        string uploaded_by FK
+        string file_name
+        string file_url
+        string file_type
+        number file_size_bytes
+        timestamp uploaded_at
     }
     TIME_MOTION_ENTRIES {
         string id PK
@@ -368,6 +403,8 @@ erDiagram
     USERS ||--o{ LEAVE_REQUEST_ATTACHMENTS : "uploads"
     USERS ||--o{ APPEALS : "submits"
     ATTENDANCE ||--o{ APPEALS : "is disputed by"
+    APPEALS ||--o{ APPEAL_ATTACHMENTS : "has"
+    USERS ||--o{ APPEAL_ATTACHMENTS : "uploads"
     USERS ||--o{ TIME_MOTION_ENTRIES : "records"
     ATTENDANCE ||--o{ TIME_MOTION_ENTRIES : "contains"
     USERS ||--o{ LOGS : "generates"
@@ -388,6 +425,7 @@ erDiagram
 | `LEAVE_REQUESTS` | Own requests | ✓ | ✓ | — | Pending only |
 | `LEAVE_REQUEST_ATTACHMENTS` | Files on own leave requests | ✓ | ✓ | — | Own files |
 | `APPEALS` | Own appeals | ✓ | ✓ | — | Pending only |
+| `APPEAL_ATTACHMENTS` | Files on own appeals | ✓ | ✓ | — | Own files |
 | `TIME_MOTION_ENTRIES` | Own attendance activities | ✓ | ✓ | ✓ | Own entries |
 | `LOGS` | Own operational events | ✓ | — | — | — |
 
@@ -474,9 +512,11 @@ erDiagram
         string end_date
         number total_days
         string leave_duration
+        string reason
         string status
         string approved_by FK
         string supervisor_id
+        timestamp submitted_at
     }
     LEAVE_REQUEST_ATTACHMENTS {
         string id PK
@@ -497,6 +537,19 @@ erDiagram
         string status
         string reviewed_by FK
         string supervisor_id
+        timestamp submitted_at
+        timestamp review_started_at
+        timestamp decided_at
+    }
+    APPEAL_ATTACHMENTS {
+        string id PK
+        string appeal_id FK
+        string uploaded_by FK
+        string file_name
+        string file_url
+        string file_type
+        number file_size_bytes
+        timestamp uploaded_at
     }
     TIME_MOTION_ENTRIES {
         string id PK
@@ -538,6 +591,8 @@ erDiagram
     USERS ||--o{ APPEALS : "submits"
     ATTENDANCE ||--o{ APPEALS : "is disputed by"
     USERS ||--o{ APPEALS : "reviews"
+    APPEALS ||--o{ APPEAL_ATTACHMENTS : "has"
+    USERS ||--o{ APPEAL_ATTACHMENTS : "uploads"
     USERS ||--o{ TIME_MOTION_ENTRIES : "records"
     ATTENDANCE ||--o{ TIME_MOTION_ENTRIES : "contains"
     USERS ||--o{ LOGS : "generates"
@@ -558,6 +613,7 @@ erDiagram
 | `LEAVE_REQUESTS` | Own and team requests | Own | ✓ | Team decisions | Own pending |
 | `LEAVE_REQUEST_ATTACHMENTS` | Files on own and team leave requests | Own | ✓ | — | Own files |
 | `APPEALS` | Own and team appeals | Own | ✓ | Team decisions | Own pending |
+| `APPEAL_ATTACHMENTS` | Files on own and team appeals | Own | ✓ | — | Own files |
 | `TIME_MOTION_ENTRIES` | Own and team attendance activities | Own | ✓ | Own | Own |
 | `LOGS` | Own operational events | ✓ | — | — | — |
 
@@ -650,9 +706,11 @@ erDiagram
         string end_date
         number total_days
         string leave_duration
+        string reason
         string status
         string approved_by FK
         string supervisor_id
+        timestamp submitted_at
     }
     LEAVE_REQUEST_ATTACHMENTS {
         string id PK
@@ -673,6 +731,19 @@ erDiagram
         string status
         string reviewed_by FK
         string supervisor_id
+        timestamp submitted_at
+        timestamp review_started_at
+        timestamp decided_at
+    }
+    APPEAL_ATTACHMENTS {
+        string id PK
+        string appeal_id FK
+        string uploaded_by FK
+        string file_name
+        string file_url
+        string file_type
+        number file_size_bytes
+        timestamp uploaded_at
     }
     TIME_MOTION_ENTRIES {
         string id PK
@@ -715,6 +786,8 @@ erDiagram
     USERS ||--o{ APPEALS : "submits"
     ATTENDANCE ||--o{ APPEALS : "is disputed by"
     USERS ||--o{ APPEALS : "reviews"
+    APPEALS ||--o{ APPEAL_ATTACHMENTS : "has"
+    USERS ||--o{ APPEAL_ATTACHMENTS : "uploads"
     USERS ||--o{ TIME_MOTION_ENTRIES : "records"
     ATTENDANCE ||--o{ TIME_MOTION_ENTRIES : "contains"
     USERS ||--o{ LOGS : "generates"
@@ -736,6 +809,7 @@ erDiagram
 | `LEAVE_REQUESTS` | Organization | Own | ✓ | Decision fields | Own pending |
 | `LEAVE_REQUEST_ATTACHMENTS` | Organization | Own | ✓ | — | Own files |
 | `APPEALS` | Organization | Own | ✓ | Decision fields | Own pending |
+| `APPEAL_ATTACHMENTS` | Organization | Own | ✓ | — | Own files |
 | `TIME_MOTION_ENTRIES` | Organization | Own | ✓ | Own | Own |
 | `LOGS` | Organization | Own events | ✓ | — | — |
 
@@ -828,9 +902,11 @@ erDiagram
         string end_date
         number total_days
         string leave_duration
+        string reason
         string status
         string approved_by FK
         string supervisor_id
+        timestamp submitted_at
     }
     LEAVE_REQUEST_ATTACHMENTS {
         string id PK
@@ -851,6 +927,19 @@ erDiagram
         string status
         string reviewed_by FK
         string supervisor_id
+        timestamp submitted_at
+        timestamp review_started_at
+        timestamp decided_at
+    }
+    APPEAL_ATTACHMENTS {
+        string id PK
+        string appeal_id FK
+        string uploaded_by FK
+        string file_name
+        string file_url
+        string file_type
+        number file_size_bytes
+        timestamp uploaded_at
     }
     TIME_MOTION_ENTRIES {
         string id PK
@@ -893,6 +982,8 @@ erDiagram
     USERS ||--o{ APPEALS : "submits"
     ATTENDANCE ||--o{ APPEALS : "is disputed by"
     USERS ||--o{ APPEALS : "reviews"
+    APPEALS ||--o{ APPEAL_ATTACHMENTS : "has"
+    USERS ||--o{ APPEAL_ATTACHMENTS : "uploads"
     USERS ||--o{ TIME_MOTION_ENTRIES : "records"
     ATTENDANCE ||--o{ TIME_MOTION_ENTRIES : "contains"
     USERS ||--o{ LOGS : "generates"
@@ -914,6 +1005,7 @@ erDiagram
 | `LEAVE_REQUESTS` | Organization | Own | ✓ | Decision fields | Own pending |
 | `LEAVE_REQUEST_ATTACHMENTS` | Organization | ✓ | ✓ | — | ✓ |
 | `APPEALS` | Organization | Own | ✓ | Decision fields | Own pending |
+| `APPEAL_ATTACHMENTS` | Organization | ✓ | ✓ | — | ✓ |
 | `TIME_MOTION_ENTRIES` | Organization | ✓ | ✓ | ✓ | ✓ |
 | `LOGS` | Organization | Own events | ✓ | — | — |
 
@@ -930,3 +1022,8 @@ erDiagram
 9. `TIME_MOTION_ENTRIES` must belong to both a user and the attendance record for the active work session.
 10. `LEAVE_REQUEST_ATTACHMENTS` must belong to a leave request, and `uploaded_by` must identify the user who uploaded the file.
 11. Deleting a leave request must also remove or archive its attachment metadata and stored files according to the system retention policy.
+12. `APPEALS.submitted_at` is the single canonical submission timestamp; do not store separate appeal-date, appeal-time, or submitted-date fields.
+13. `APPEALS.review_started_at` and `APPEALS.decided_at` record the review timeline; they remain empty until those workflow stages occur.
+14. `APPEAL_ATTACHMENTS` must belong to an appeal, and `uploaded_by` must identify the user who uploaded the file.
+15. Deleting a pending appeal must also remove or archive its attachment metadata and stored files according to the system retention policy.
+16. Selecting `Leave` in the shared appeal dialog creates a `LEAVE_REQUESTS` record; attendance-related selections such as `Absent`, `Late`, and `Other` create an `APPEALS` record linked through `attendance_id`.
