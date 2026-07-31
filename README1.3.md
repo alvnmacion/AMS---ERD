@@ -510,113 +510,39 @@ erDiagram
 
 ---
 
-# Role-Based ERDs
+# Role-Specific Data Access Views
 
-## Intern ERD
+These Markdown views are derived from the Master ERD. They describe one shared database; they do not create separate role databases. Field notation is `field:type`. Primary-key and foreign-key definitions remain canonical in the Master ERD.
 
-**Scope:** Own records and assigned configuration.
+Access rules apply in addition to record ownership, team authorization, account status, and retention policies. “Workflow” means the role initiates an action, while the server validates the request and writes protected timestamps, actor IDs, hashes, calculated values, and status transitions.
+
+Each role ERD is an access-path view, not a separate database. Intern and Supervisor use focused workflow views; Admin and Super Admin show their complete accessible entity sets with every role-visible field. The field table after each diagram remains the complete access contract.
+
+## Intern Role
+
+**Access level:** Limited access. Read assigned configuration and the Intern’s own records; create or update only the explicitly listed self-service fields and workflows.
+
+### Intern Access ERD
+
+The Intern is the owner of every user-scoped row in this view. Configuration tables and other users are intentionally omitted because the Intern only receives their approved display values through assigned records.
 
 ```mermaid
 erDiagram
-    ROLES {
-        string id PK
-        string role_name
-        number role_level
-        string description
-    }
-    DEPARTMENTS {
-        string id PK
-        string department_name
-        string description
-    }
-    POSITIONS {
-        string id PK
-        string position_name
-        string department_id FK
-        string description
-        string status
-        timestamp created_at
-        timestamp updated_at
-    }
-    TEAMS {
-        string id PK
-        string team_name
-        string department_id FK
-        string supervisor_id FK
-    }
-    TEAM_MEMBERSHIPS {
-        string id PK
-        string team_id FK
-        string user_id FK
-        string start_date
-        string end_date
-        string status
-        string assigned_by FK
-        timestamp created_at
-    }
     USERS {
-        string uid PK
-        string employee_number
-        string first_name
-        string last_name
-        string email
-        string role_id FK
-        string department_id FK
-        string current_team_id FK
-        string supervisor_id FK
-        string position_id FK
-        string default_shift_id FK
-        timestamp access_expires_at
-        string status
-        timestamp created_at
-        timestamp updated_at
-        timestamp deactivated_at
-        string deactivated_by FK
-    }
-    USER_IMAGES {
-        string id PK
-        string user_id FK
-        string image_url
-        string source_provider
-        boolean is_primary
-        timestamp created_at
-        timestamp updated_at
+        string uid PK "signed-in Intern"
+        string first_name "own profile"
+        string last_name "own profile"
+        string email "own profile"
+        string supervisor_id FK "assigned Supervisor"
+        string default_shift_id FK "fallback shift"
+        string status "own account state"
     }
     INTERNSHIP_ASSIGNMENTS {
         string id PK
-        string user_id FK
+        string user_id FK "own user only"
         string start_date
         string end_date
         number daily_required_hours
-        string status
-        timestamp created_at
-        timestamp updated_at
-    }
-    USER_AUTHENTICATIONS {
-        string id PK
-        string user_id FK
-        string password_hash
-        boolean email_verified
-        timestamp last_login_at
-        timestamp password_changed_at
-        timestamp created_at
-        timestamp updated_at
-    }
-    PASSWORD_RESET_TOKENS {
-        string id PK
-        string user_authentication_id FK
-        string token_hash
-        timestamp expires_at
-        timestamp used_at
-        timestamp revoked_at
-        timestamp created_at
-    }
-    USER_SESSIONS {
-        string id PK
-        string user_id FK
-        timestamp signed_in_at
-        timestamp last_seen_at
-        timestamp signed_out_at
         string status
     }
     SHIFTS {
@@ -625,30 +551,410 @@ erDiagram
         string start_time
         string end_time
         number grace_period_minutes
+    }
+    USER_SHIFT_ASSIGNMENTS {
+        string id PK
+        string user_id FK "own user only"
+        string shift_id FK
+        string schedule_date
+    }
+    ATTENDANCE {
+        string id PK
+        string user_id FK "own user only"
+        string shift_id FK
+        string shift_assignment_id FK
+        string attendance_date
+        timestamp time_in "clock-in workflow"
+        timestamp time_out "clock-out workflow"
+        string status
+        number work_hours
+        string verification_status
+        string verification_reason
+    }
+    TIME_MOTION_ENTRIES {
+        string id PK
+        string user_id FK "own user only"
+        string attendance_id FK
+        string entry_date
+        string start_time
+        string end_time
+        string entry_type
+        string notes
+    }
+    LEAVE_REQUESTS {
+        string id PK
+        string user_id FK "own user only"
+        string leave_type_id FK
+        string start_date
+        string end_date
+        string leave_duration
+        string reason
+        string status
+        string decision_reason "read result"
+    }
+    APPEALS {
+        string id PK
+        string user_id FK "own user only"
+        string attendance_id FK
+        string appeal_type_id FK
+        string summary
+        string reason
+        string status
+        string decision_reason "read result"
+    }
+    NOTIFICATIONS {
+        string id PK
+        string user_id FK "own inbox only"
+        string notification_type
+        string title
+        string message
+        string related_record_type
+        string related_record_id
+        timestamp read_at "Intern may mark read"
+    }
+
+    USERS ||--o{ INTERNSHIP_ASSIGNMENTS : "reads own OJT requirement"
+    USERS ||--o{ USER_SHIFT_ASSIGNMENTS : "reads own schedule"
+    SHIFTS ||--o{ USER_SHIFT_ASSIGNMENTS : "defines assigned shift"
+    USER_SHIFT_ASSIGNMENTS o|--o| ATTENDANCE : "sources own workday"
+    USERS ||--o{ ATTENDANCE : "clocks and reads own"
+    ATTENDANCE ||--o{ TIME_MOTION_ENTRIES : "owns editable activities"
+    USERS ||--o{ LEAVE_REQUESTS : "submits own requests"
+    USERS ||--o{ APPEALS : "submits own disputes"
+    ATTENDANCE ||--o{ APPEALS : "is disputed by owner"
+    USERS ||--o{ NOTIFICATIONS : "reads own inbox"
+```
+
+### Role-specific entities and fields
+
+| Entity | Record scope and readable fields | Fields the Intern may create or update |
+|---|---|---|
+| `ROLES` | Own role: `id:string`, `role_name:string`, `description:string` | None |
+| `DEPARTMENTS` | Assigned department: `id:string`, `department_name:string`, `description:string` | None |
+| `POSITIONS` | Assigned position: `id:string`, `position_name:string`, `department_id:string`, `description:string`, `status:string` | None |
+| `TEAMS` | Assigned team: `id:string`, `team_name:string`, `department_id:string`, `supervisor_id:string` | None |
+| `TEAM_MEMBERSHIPS` | Own membership history: `id:string`, `team_id:string`, `user_id:string`, `start_date:string`, `end_date:string`, `status:string` | None |
+| `USERS` | Own profile: `uid:string`, `employee_number:string`, `first_name:string`, `last_name:string`, `email:string`, `role_id:string`, `department_id:string`, `current_team_id:string`, `supervisor_id:string`, `position_id:string`, `default_shift_id:string`, `access_expires_at:timestamp`, `status:string`. Assigned-supervisor projection: `uid:string`, `first_name:string`, `last_name:string`, `email:string`, `position_id:string` | Own `first_name:string` and `last_name:string` through the profile workflow |
+| `USER_IMAGES` | Own images: `id:string`, `user_id:string`, `image_url:string`, `is_primary:boolean`, `created_at:timestamp`, `updated_at:timestamp` | Create, update, or remove own image; set `image_url:string` and `is_primary:boolean` through the upload workflow |
+| `INTERNSHIP_ASSIGNMENTS` | Own assignments: `id:string`, `user_id:string`, `start_date:string`, `end_date:string`, `daily_required_hours:number`, `status:string`, `created_at:timestamp`, `updated_at:timestamp` | None |
+| `USER_SESSIONS` | Own sessions: `id:string`, `user_id:string`, `signed_in_at:timestamp`, `last_seen_at:timestamp`, `signed_out_at:timestamp`, `status:string` | Sign-in, heartbeat, and sign-out workflows may update `last_seen_at:timestamp`, `signed_out_at:timestamp`, and `status:string` |
+| `SHIFTS` | Assigned shift: `id:string`, `shift_name:string`, `start_time:string`, `end_time:string`, `grace_period_minutes:number`, `department_id:string` | None |
+| `HOLIDAYS` | Applicable calendar: `id:string`, `holiday_name:string`, `holiday_date:string`, `scope_type:string`, `department_id:string`, `team_id:string`, `is_working_day:boolean`, `status:string` | None |
+| `USER_SHIFT_ASSIGNMENTS` | Own dated assignments: `id:string`, `user_id:string`, `shift_id:string`, `schedule_date:string`, `created_at:timestamp`, `updated_at:timestamp` | None |
+| `ATTENDANCE` | Own records: `id:string`, `user_id:string`, `shift_id:string`, `shift_assignment_id:string`, `attendance_date:string`, `time_in:timestamp`, `time_out:timestamp`, `status:string`, `work_hours:number`, `maximum_work_hours:number`, `approved_leave_id:string`, `leave_duration:string`, `supervisor_id:string`, `verification_status:string`, `verification_reason:string`, `verified_by:string`, `verified_at:timestamp`, `last_corrected_by:string`, `last_corrected_at:timestamp` | Clock-in and clock-out workflows populate `time_in:timestamp` and `time_out:timestamp`; the Intern cannot enter arbitrary timestamps or directly correct an attendance row |
+| `LEAVE_TYPES` | Active configuration: `id:string`, `leave_type_name:string`, `max_days_per_year:number` | None |
+| `LEAVE_REQUESTS` | Own requests: `id:string`, `user_id:string`, `leave_type_id:string`, `start_date:string`, `end_date:string`, `total_days:number`, `leave_duration:string`, `reason:string`, `status:string`, `approved_by:string`, `supervisor_id:string`, `decision_reason:string`, `submitted_at:timestamp`, `review_started_at:timestamp`, `decided_at:timestamp` | Create a request with `leave_type_id:string`, `start_date:string`, `end_date:string`, `leave_duration:string`, and `reason:string`; a pending request may be withdrawn but not edited in place |
+| `LEAVE_REQUEST_ATTACHMENTS` | Files on own requests: `id:string`, `leave_request_id:string`, `uploaded_by:string`, `file_name:string`, `file_url:string`, `file_type:string`, `file_size_bytes:number`, `uploaded_at:timestamp` | Upload or remove own pending-request files; storage workflow populates file metadata and `file_url:string` |
+| `APPEAL_TYPES` | Active configuration: `id:string`, `type_code:string`, `type_name:string`, `requires_attendance:boolean`, `status:string` | None |
+| `APPEALS` | Own appeals: `id:string`, `user_id:string`, `attendance_id:string`, `appeal_type_id:string`, `summary:string`, `reason:string`, `status:string`, `reviewed_by:string`, `supervisor_id:string`, `decision_reason:string`, `submitted_at:timestamp`, `review_started_at:timestamp`, `decided_at:timestamp` | Create an appeal with `attendance_id:string`, `appeal_type_id:string`, `summary:string`, and `reason:string`; a pending appeal may be withdrawn but not edited in place |
+| `APPEAL_ATTACHMENTS` | Files on own appeals: `id:string`, `appeal_id:string`, `uploaded_by:string`, `file_name:string`, `file_url:string`, `file_type:string`, `file_size_bytes:number`, `uploaded_at:timestamp` | Upload or remove own pending-appeal files; storage workflow populates file metadata and `file_url:string` |
+| `TIME_MOTION_ENTRIES` | Own entries: `id:string`, `user_id:string`, `attendance_id:string`, `entry_date:string`, `start_time:string`, `end_time:string`, `entry_type:string`, `notes:string`, `created_at:timestamp`, `updated_at:timestamp` | Create, update, or remove own entries using `attendance_id:string`, `entry_date:string`, `start_time:string`, `end_time:string`, `entry_type:string`, and `notes:string` |
+| `NOTIFICATIONS` | Own inbox: `id:string`, `user_id:string`, `notification_type:string`, `title:string`, `message:string`, `related_record_type:string`, `related_record_id:string`, `read_at:timestamp`, `created_at:timestamp` | Mark own notification as read through `read_at:timestamp` |
+
+### Hidden, masked, and backend-managed fields
+
+- No direct access to `USER_AUTHENTICATIONS`, `PASSWORD_RESET_TOKENS`, or `LOGS`. Sign-in, password change, password reset, and audit logging are server-controlled workflows.
+- `USER_AUTHENTICATIONS.password_hash` and `PASSWORD_RESET_TOKENS.token_hash` are never returned. Raw passwords and raw reset tokens are not database fields.
+- `ROLES.role_level`, user lifecycle audit fields, organization audit actors, shift assignment actors, `USER_IMAGES.source_provider`, and attendance clock-source fields are hidden from the Intern projection.
+- Primary keys, foreign-key ownership fields, totals, statuses, actor IDs, and audit timestamps not listed as writable are backend-managed even when readable.
+- Attachment URLs must be returned only after an ownership check, preferably as short-lived signed URLs.
+
+### Entity relationships
+
+- `ROLES 1:N USERS`; `DEPARTMENTS 1:N USERS`; `POSITIONS 1:N USERS`; `TEAMS 1:N USERS`.
+- `TEAMS 1:N TEAM_MEMBERSHIPS`; `USERS 1:N TEAM_MEMBERSHIPS`.
+- `USERS 1:N USER_IMAGES`; `USERS 1:N INTERNSHIP_ASSIGNMENTS`; `USERS 1:N USER_SESSIONS`.
+- `SHIFTS 1:N USERS`; `USERS 1:N USER_SHIFT_ASSIGNMENTS`; `SHIFTS 1:N USER_SHIFT_ASSIGNMENTS`.
+- `USER_SHIFT_ASSIGNMENTS 0..1:0..1 ATTENDANCE`; `USERS 1:N ATTENDANCE`; `SHIFTS 1:N ATTENDANCE`.
+- `LEAVE_TYPES 1:N LEAVE_REQUESTS`; `USERS 1:N LEAVE_REQUESTS`; `LEAVE_REQUESTS 1:N LEAVE_REQUEST_ATTACHMENTS`; `LEAVE_REQUESTS 1:0..1 ATTENDANCE`.
+- `APPEAL_TYPES 1:N APPEALS`; `USERS 1:N APPEALS`; `ATTENDANCE 1:N APPEALS`; `APPEALS 1:N APPEAL_ATTACHMENTS`.
+- `USERS 1:N TIME_MOTION_ENTRIES`; `ATTENDANCE 1:N TIME_MOTION_ENTRIES`; `USERS 1:N NOTIFICATIONS`.
+
+## Supervisor Role
+
+**Access level:** Limited team access. Read own records and authorized direct-report records; manage selected team assignments and review workflows without gaining organization-wide access.
+
+Selecting “All Departments,” “All Teams,” or “All Roles” in the UI changes the filter only. It never expands the Supervisor’s authorized direct-report scope.
+
+### Supervisor Access ERD
+
+This view starts from the Supervisor’s assigned teams and direct-report relationship. It shows team records the Supervisor may schedule, inspect, verify, or decide; unrelated users and teams are outside the relationship boundary.
+
+```mermaid
+erDiagram
+    TEAMS {
+        string id PK
+        string team_name
+        string department_id FK
+        string supervisor_id FK "signed-in Supervisor"
+    }
+    USERS {
+        string uid PK
+        string first_name "self or direct report"
+        string last_name "self or direct report"
+        string email "self or direct report"
+        string role_id FK
+        string department_id FK
+        string current_team_id FK
+        string supervisor_id FK "authorization boundary"
+        string position_id FK
+        string status
+    }
+    TEAM_MEMBERSHIPS {
+        string id PK
+        string team_id FK "supervised team only"
+        string user_id FK "direct report only"
+        string start_date
+        string end_date
+        string status
+        string assigned_by FK "Supervisor actor"
+    }
+    USER_SHIFT_ASSIGNMENTS {
+        string id PK
+        string user_id FK "direct report only"
+        string shift_id FK
+        string schedule_date
+        string assigned_by FK "Supervisor actor"
+    }
+    ATTENDANCE {
+        string id PK
+        string user_id FK "self or direct report"
+        string shift_assignment_id FK
+        string attendance_date
+        timestamp time_in
+        timestamp time_out
+        string status
+        number work_hours
+        string verification_status "Supervisor decision"
+        string verification_reason "required when denied"
+        string verified_by FK "Supervisor actor"
+        timestamp verified_at
+    }
+    LEAVE_REQUESTS {
+        string id PK
+        string user_id FK "self or direct report"
+        string leave_type_id FK
+        string start_date
+        string end_date
+        string reason
+        string status "Supervisor decision"
+        string approved_by FK "Supervisor actor"
+        string decision_reason
+        timestamp decided_at
+    }
+    APPEALS {
+        string id PK
+        string user_id FK "self or direct report"
+        string attendance_id FK
+        string appeal_type_id FK
+        string summary
+        string reason
+        string status "Supervisor decision"
+        string reviewed_by FK "Supervisor actor"
+        string decision_reason
+        timestamp decided_at
+    }
+    TIME_MOTION_ENTRIES {
+        string id PK
+        string user_id FK "self or direct report"
+        string attendance_id FK
+        string entry_date
+        string start_time
+        string end_time
+        string entry_type
+        string notes
+    }
+
+    USERS ||--o{ USERS : "supervises direct reports"
+    USERS ||--o{ TEAMS : "manages assigned teams"
+    TEAMS ||--o{ USERS : "limits team visibility"
+    TEAMS ||--o{ TEAM_MEMBERSHIPS : "manages scoped membership"
+    USERS ||--o{ TEAM_MEMBERSHIPS : "assigns direct reports"
+    USERS ||--o{ USER_SHIFT_ASSIGNMENTS : "schedules direct reports"
+    USERS ||--o{ ATTENDANCE : "verifies scoped records"
+    USERS ||--o{ LEAVE_REQUESTS : "decides scoped requests"
+    USERS ||--o{ APPEALS : "decides scoped appeals"
+    ATTENDANCE ||--o{ APPEALS : "supports scoped dispute"
+    ATTENDANCE ||--o{ TIME_MOTION_ENTRIES : "exposes team activities"
+```
+
+### Role-specific entities and fields
+
+| Entity | Record scope and readable fields | Fields the Supervisor may create or update |
+|---|---|---|
+| `ROLES` | Own and direct-report roles: `id:string`, `role_name:string`, `description:string` | None |
+| `DEPARTMENTS` | Assigned configuration: `id:string`, `department_name:string`, `description:string` | None |
+| `POSITIONS` | Own and direct-report positions: `id:string`, `position_name:string`, `department_id:string`, `description:string`, `status:string` | None |
+| `TEAMS` | Own and supervised teams: `id:string`, `team_name:string`, `department_id:string`, `supervisor_id:string` | None |
+| `TEAM_MEMBERSHIPS` | Own and supervised-team history: `id:string`, `team_id:string`, `user_id:string`, `start_date:string`, `end_date:string`, `status:string`, `assigned_by:string`, `created_at:timestamp` | Create a team assignment using `team_id:string`, `user_id:string`, `start_date:string`, and `status:string`; end or reassign it using `end_date:string` and `status:string`; `assigned_by:string` is set from the authenticated actor |
+| `USERS` | Own profile and authorized direct reports: `uid:string`, `employee_number:string`, `first_name:string`, `last_name:string`, `email:string`, `role_id:string`, `department_id:string`, `current_team_id:string`, `supervisor_id:string`, `position_id:string`, `default_shift_id:string`, `access_expires_at:timestamp`, `status:string` | Own `first_name:string` and `last_name:string` through the profile workflow; no direct-report account or lifecycle edits |
+| `USER_IMAGES` | Own and direct-report images: `id:string`, `user_id:string`, `image_url:string`, `is_primary:boolean`, `created_at:timestamp`, `updated_at:timestamp` | Create, update, or remove own image only; set `image_url:string` and `is_primary:boolean` through the upload workflow |
+| `INTERNSHIP_ASSIGNMENTS` | Own and direct-report assignments: `id:string`, `user_id:string`, `start_date:string`, `end_date:string`, `daily_required_hours:number`, `status:string`, `created_at:timestamp`, `updated_at:timestamp` | For authorized direct reports, create or update `user_id:string`, `start_date:string`, `end_date:string`, `daily_required_hours:number`, and `status:string`; removal follows retention rules |
+| `USER_SESSIONS` | Own sessions only: `id:string`, `user_id:string`, `signed_in_at:timestamp`, `last_seen_at:timestamp`, `signed_out_at:timestamp`, `status:string` | Sign-in, heartbeat, and sign-out workflows may update `last_seen_at:timestamp`, `signed_out_at:timestamp`, and `status:string` |
+| `SHIFTS` | Assigned and team configuration: `id:string`, `shift_name:string`, `start_time:string`, `end_time:string`, `grace_period_minutes:number`, `department_id:string` | None |
+| `HOLIDAYS` | Applicable calendar: `id:string`, `holiday_name:string`, `holiday_date:string`, `scope_type:string`, `department_id:string`, `team_id:string`, `is_working_day:boolean`, `status:string` | None |
+| `USER_SHIFT_ASSIGNMENTS` | Own and authorized direct-report assignments: `id:string`, `user_id:string`, `shift_id:string`, `schedule_date:string`, `assigned_by:string`, `created_at:timestamp`, `updated_at:timestamp` | Create or update future team assignments using `user_id:string`, `shift_id:string`, and `schedule_date:string`; remove future assignments; `assigned_by:string` is set from the authenticated actor |
+| `ATTENDANCE` | Own and authorized direct-report records: all Master fields — `id:string`, `user_id:string`, `shift_id:string`, `shift_assignment_id:string`, `attendance_date:string`, `time_in:timestamp`, `time_out:timestamp`, `status:string`, `work_hours:number`, `maximum_work_hours:number`, `approved_leave_id:string`, `leave_duration:string`, `supervisor_id:string`, `clock_in_source:string`, `clock_out_source:string`, `verification_status:string`, `verification_reason:string`, `verified_by:string`, `verified_at:timestamp`, `last_corrected_by:string`, `last_corrected_at:timestamp` | Own clock-in/out workflow; for direct reports, set `verification_status:string` and `verification_reason:string`. Denial requires a reason; verification requires `verification_reason` to be null. The server sets `verified_by:string` and `verified_at:timestamp` |
+| `LEAVE_TYPES` | Active configuration: `id:string`, `leave_type_name:string`, `max_days_per_year:number` | None |
+| `LEAVE_REQUESTS` | Own and authorized direct-report requests: all Master fields — `id:string`, `user_id:string`, `leave_type_id:string`, `start_date:string`, `end_date:string`, `total_days:number`, `leave_duration:string`, `reason:string`, `status:string`, `approved_by:string`, `supervisor_id:string`, `decision_reason:string`, `submitted_at:timestamp`, `review_started_at:timestamp`, `decided_at:timestamp` | Create or withdraw own pending request using the Intern input fields; for direct reports, set decision `status:string` and `decision_reason:string`. The server sets reviewer and decision timestamps |
+| `LEAVE_REQUEST_ATTACHMENTS` | Files on own and direct-report requests: `id:string`, `leave_request_id:string`, `uploaded_by:string`, `file_name:string`, `file_url:string`, `file_type:string`, `file_size_bytes:number`, `uploaded_at:timestamp` | Upload or remove files on own pending requests only |
+| `APPEAL_TYPES` | Active configuration: `id:string`, `type_code:string`, `type_name:string`, `requires_attendance:boolean`, `status:string` | None |
+| `APPEALS` | Own and authorized direct-report appeals: all Master fields — `id:string`, `user_id:string`, `attendance_id:string`, `appeal_type_id:string`, `summary:string`, `reason:string`, `status:string`, `reviewed_by:string`, `supervisor_id:string`, `decision_reason:string`, `submitted_at:timestamp`, `review_started_at:timestamp`, `decided_at:timestamp` | Create or withdraw own pending appeal using `attendance_id:string`, `appeal_type_id:string`, `summary:string`, and `reason:string`; for direct reports, set decision `status:string` and `decision_reason:string`. The server sets reviewer and decision timestamps |
+| `APPEAL_ATTACHMENTS` | Files on own and direct-report appeals: `id:string`, `appeal_id:string`, `uploaded_by:string`, `file_name:string`, `file_url:string`, `file_type:string`, `file_size_bytes:number`, `uploaded_at:timestamp` | Upload or remove files on own pending appeals only |
+| `TIME_MOTION_ENTRIES` | Own and authorized direct-report entries: `id:string`, `user_id:string`, `attendance_id:string`, `entry_date:string`, `start_time:string`, `end_time:string`, `entry_type:string`, `notes:string`, `created_at:timestamp`, `updated_at:timestamp` | Create, update, or remove own entries only using `attendance_id:string`, `entry_date:string`, `start_time:string`, `end_time:string`, `entry_type:string`, and `notes:string` |
+| `NOTIFICATIONS` | Own inbox: `id:string`, `user_id:string`, `notification_type:string`, `title:string`, `message:string`, `related_record_type:string`, `related_record_id:string`, `read_at:timestamp`, `created_at:timestamp` | Mark own notification as read through `read_at:timestamp` |
+
+### Hidden, masked, and backend-managed fields
+
+- No direct access to `USER_AUTHENTICATIONS`, `PASSWORD_RESET_TOKENS`, or `LOGS`; authentication and audit actions remain server-controlled.
+- `USER_AUTHENTICATIONS.password_hash` and `PASSWORD_RESET_TOKENS.token_hash` are never returned.
+- `ROLES.role_level`, `USERS.created_at`, `USERS.updated_at`, `USERS.deactivated_at`, `USERS.deactivated_by`, and `USER_IMAGES.source_provider` are hidden from the Supervisor projection.
+- Users outside the Supervisor’s direct-report scope, including unrelated Supervisors, Admins, and Super Admins, are not returned.
+- Reviewer IDs and timestamps may be read for accountability but are backend-managed. Attachment URLs require an authorization check.
+
+### Entity relationships
+
+- `ROLES 1:N USERS`; `DEPARTMENTS 1:N USERS`; `DEPARTMENTS 1:N TEAMS`; `POSITIONS 1:N USERS`.
+- `USERS 1:N TEAMS` for teams supervised by the user; `USERS 1:N USERS` for the direct-report hierarchy.
+- `TEAMS 1:N TEAM_MEMBERSHIPS`; `USERS 1:N TEAM_MEMBERSHIPS`.
+- `USERS 1:N USER_IMAGES`; `USERS 1:N INTERNSHIP_ASSIGNMENTS`; `USERS 1:N USER_SESSIONS`.
+- `USERS 1:N USER_SHIFT_ASSIGNMENTS`; `SHIFTS 1:N USER_SHIFT_ASSIGNMENTS`; `USER_SHIFT_ASSIGNMENTS 0..1:0..1 ATTENDANCE`.
+- `USERS 1:N ATTENDANCE`; `SHIFTS 1:N ATTENDANCE`; `USERS 1:N ATTENDANCE` for verification or correction actions.
+- `LEAVE_TYPES 1:N LEAVE_REQUESTS`; `USERS 1:N LEAVE_REQUESTS`; `LEAVE_REQUESTS 1:N LEAVE_REQUEST_ATTACHMENTS`; `LEAVE_REQUESTS 1:0..1 ATTENDANCE`.
+- `APPEAL_TYPES 1:N APPEALS`; `USERS 1:N APPEALS`; `ATTENDANCE 1:N APPEALS`; `APPEALS 1:N APPEAL_ATTACHMENTS`.
+- `USERS 1:N TIME_MOTION_ENTRIES`; `ATTENDANCE 1:N TIME_MOTION_ENTRIES`; `USERS 1:N NOTIFICATIONS`.
+
+## Admin Role
+
+**Access level:** Organization-wide administration with full CRUD on approved operational configuration, limited self-service on personal records, and no authority to modify protected Super Admin accounts or role definitions.
+
+### Admin ERD
+
+This is the complete Admin access ERD. It shows all 23 entities directly accessible to an Admin, every role-visible field, and how each connection supports an authorized Admin workflow. `PASSWORD_RESET_TOKENS` is intentionally excluded because an Admin has no direct access to that entity. Protected Super Admin rows remain outside the Admin update boundary.
+
+```mermaid
+erDiagram
+    ROLES {
+        string id PK
+        string role_name "read only"
+        number role_level "read only"
+        string description "read only"
+    }
+    DEPARTMENTS {
+        string id PK
+        string department_name "Admin CRUD"
+        string description
+    }
+    POSITIONS {
+        string id PK
+        string position_name "Admin CRUD"
+        string department_id FK
+        string description
+        string status "archive control"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
+    }
+    TEAMS {
+        string id PK
+        string team_name "Admin CRUD"
+        string department_id FK
+        string supervisor_id FK "Admin assignment"
+    }
+    TEAM_MEMBERSHIPS {
+        string id PK
+        string team_id FK
+        string user_id FK
+        string start_date
+        string end_date
+        string status
+        string assigned_by FK "Admin actor"
+        timestamp created_at "backend managed"
+    }
+    USERS {
+        string uid PK
+        string employee_number "managed business field"
+        string first_name
+        string last_name
+        string email
+        string role_id FK "except protected account"
+        string department_id FK
+        string current_team_id FK
+        string supervisor_id FK
+        string position_id FK
+        string default_shift_id FK
+        timestamp access_expires_at
+        string status "lifecycle control"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
+        timestamp deactivated_at "workflow managed"
+        string deactivated_by FK "Admin actor"
+    }
+    USER_IMAGES {
+        string id PK
+        string user_id FK
+        string image_url "authorized upload"
+        string source_provider "backend managed"
+        boolean is_primary
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
+    }
+    INTERNSHIP_ASSIGNMENTS {
+        string id PK
+        string user_id FK
+        string start_date
+        string end_date
+        number daily_required_hours
+        string status "Admin managed"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
+    }
+    USER_AUTHENTICATIONS {
+        string id PK
+        string user_id FK
+        boolean email_verified "metadata only"
+        timestamp last_login_at "metadata only"
+        timestamp password_changed_at "metadata only"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
+    }
+    USER_SESSIONS {
+        string id PK
+        string user_id FK
+        timestamp signed_in_at
+        timestamp last_seen_at
+        timestamp signed_out_at "own workflow"
+        string status "own workflow"
+    }
+    SHIFTS {
+        string id PK
+        string shift_name "Admin CRUD"
+        string start_time
+        string end_time
+        number grace_period_minutes
         string department_id FK
     }
     HOLIDAYS {
         string id PK
-        string holiday_name
+        string holiday_name "Admin CRUD"
         string holiday_date
         string scope_type
         string department_id FK
         string team_id FK
         boolean is_working_day
-        string status
-        string created_by FK
-        string updated_by FK
-        timestamp created_at
-        timestamp updated_at
+        string status "archive control"
+        string created_by FK "Admin actor"
+        string updated_by FK "Admin actor"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
     }
     USER_SHIFT_ASSIGNMENTS {
         string id PK
         string user_id FK
         string shift_id FK
         string schedule_date
-        string assigned_by FK
-        timestamp created_at
-        timestamp updated_at
+        string assigned_by FK "Admin actor"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
     }
     ATTENDANCE {
         string id PK
@@ -656,26 +962,26 @@ erDiagram
         string shift_id FK
         string shift_assignment_id FK
         string attendance_date
-        timestamp time_in
-        timestamp time_out
-        string status
-        number work_hours
+        timestamp time_in "authorized correction"
+        timestamp time_out "authorized correction"
+        string status "authorized correction"
+        number work_hours "server calculated"
         number maximum_work_hours
         string approved_leave_id FK
         string leave_duration
         string supervisor_id FK
         string clock_in_source
         string clock_out_source
-        string verification_status
+        string verification_status "Admin decision"
         string verification_reason
-        string verified_by FK
-        timestamp verified_at
-        string last_corrected_by FK
-        timestamp last_corrected_at
+        string verified_by FK "Admin actor"
+        timestamp verified_at "backend managed"
+        string last_corrected_by FK "Admin actor"
+        timestamp last_corrected_at "backend managed"
     }
     LEAVE_TYPES {
         string id PK
-        string leave_type_name
+        string leave_type_name "Admin CRUD"
         number max_days_per_year
     }
     LEAVE_REQUESTS {
@@ -684,33 +990,33 @@ erDiagram
         string leave_type_id FK
         string start_date
         string end_date
-        number total_days
+        number total_days "server calculated"
         string leave_duration
         string reason
-        string status
-        string approved_by FK
+        string status "Admin decision"
+        string approved_by FK "Admin actor"
         string supervisor_id FK
         string decision_reason
-        timestamp submitted_at
-        timestamp review_started_at
-        timestamp decided_at
+        timestamp submitted_at "backend managed"
+        timestamp review_started_at "backend managed"
+        timestamp decided_at "backend managed"
     }
     LEAVE_REQUEST_ATTACHMENTS {
         string id PK
         string leave_request_id FK
         string uploaded_by FK
         string file_name
-        string file_url
+        string file_url "authorized record"
         string file_type
         number file_size_bytes
-        timestamp uploaded_at
+        timestamp uploaded_at "backend managed"
     }
     APPEAL_TYPES {
         string id PK
-        string type_code
-        string type_name
-        boolean requires_attendance
-        string status
+        string type_code "read only"
+        string type_name "read only"
+        boolean requires_attendance "read only"
+        string status "read only"
     }
     APPEALS {
         string id PK
@@ -719,23 +1025,23 @@ erDiagram
         string appeal_type_id FK
         string summary
         string reason
-        string status
-        string reviewed_by FK
+        string status "Admin decision"
+        string reviewed_by FK "Admin actor"
         string supervisor_id FK
         string decision_reason
-        timestamp submitted_at
-        timestamp review_started_at
-        timestamp decided_at
+        timestamp submitted_at "backend managed"
+        timestamp review_started_at "backend managed"
+        timestamp decided_at "backend managed"
     }
     APPEAL_ATTACHMENTS {
         string id PK
         string appeal_id FK
         string uploaded_by FK
         string file_name
-        string file_url
+        string file_url "authorized record"
         string file_type
         number file_size_bytes
-        timestamp uploaded_at
+        timestamp uploaded_at "backend managed"
     }
     TIME_MOTION_ENTRIES {
         string id PK
@@ -745,131 +1051,153 @@ erDiagram
         string start_time
         string end_time
         string entry_type
-        string notes
-        timestamp created_at
-        timestamp updated_at
+        string notes "organization read"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
     }
     NOTIFICATIONS {
         string id PK
         string user_id FK
         string notification_type
-        string title
-        string message
+        string title "own or authorized"
+        string message "own or authorized"
         string related_record_type
         string related_record_id
-        timestamp read_at
-        timestamp created_at
+        timestamp read_at "own inbox"
+        timestamp created_at "backend managed"
     }
     LOGS {
         string id PK
         string user_id FK
-        string action
-        string module
+        string action "organization read"
+        string module "organization read"
         string record_id
-        timestamp created_at
+        timestamp created_at "immutable"
     }
 
-    ROLES ||--o{ USERS : "classifies"
-    DEPARTMENTS ||--o{ TEAMS : "contains"
-    DEPARTMENTS ||--o{ USERS : "contains"
-    DEPARTMENTS ||--o{ SHIFTS : "owns"
-    DEPARTMENTS ||--o{ POSITIONS : "defines"
-    DEPARTMENTS ||--o{ HOLIDAYS : "scopes"
-    TEAMS ||--o{ USERS : "groups"
-    TEAMS ||--o{ TEAM_MEMBERSHIPS : "has membership history"
-    TEAMS ||--o{ HOLIDAYS : "scopes"
-    POSITIONS ||--o{ USERS : "assigns job titles"
-    USERS ||--o{ TEAMS : "supervises"
-    USERS ||--o{ TEAM_MEMBERSHIPS : "joins"
-    USERS ||--o{ USER_IMAGES : "has images"
-    USERS ||--o{ INTERNSHIP_ASSIGNMENTS : "receives"
-    USERS ||--o| USER_AUTHENTICATIONS : "has local credentials"
-    USER_AUTHENTICATIONS ||--o{ PASSWORD_RESET_TOKENS : "issues reset tokens"
-    USERS ||--o{ USER_SESSIONS : "opens sessions"
-    USERS ||--o{ HOLIDAYS : "manages"
-    SHIFTS ||--o{ USERS : "is default for"
-    USERS ||--o{ USER_SHIFT_ASSIGNMENTS : "receives"
-    SHIFTS ||--o{ USER_SHIFT_ASSIGNMENTS : "defines"
-    USER_SHIFT_ASSIGNMENTS o|--o| ATTENDANCE : "sources"
-    USERS ||--o{ ATTENDANCE : "records"
-    USERS ||--o{ ATTENDANCE : "verifies or corrects"
-    SHIFTS ||--o{ ATTENDANCE : "applies to"
-    USERS ||--o{ LEAVE_REQUESTS : "submits"
-    LEAVE_TYPES ||--o{ LEAVE_REQUESTS : "categorizes"
-    LEAVE_REQUESTS ||--o| ATTENDANCE : "caps half-day credit"
-    LEAVE_REQUESTS ||--o{ LEAVE_REQUEST_ATTACHMENTS : "has"
-    USERS ||--o{ LEAVE_REQUEST_ATTACHMENTS : "uploads"
-    APPEAL_TYPES ||--o{ APPEALS : "classifies"
-    USERS ||--o{ APPEALS : "submits"
-    ATTENDANCE ||--o{ APPEALS : "is disputed by"
-    APPEALS ||--o{ APPEAL_ATTACHMENTS : "has"
-    USERS ||--o{ APPEAL_ATTACHMENTS : "uploads"
-    USERS ||--o{ TIME_MOTION_ENTRIES : "records"
-    ATTENDANCE ||--o{ TIME_MOTION_ENTRIES : "contains"
-    USERS ||--o{ LOGS : "generates"
-    USERS ||--o{ NOTIFICATIONS : "receives"
+    ROLES ||--o{ USERS : "reads role for managed accounts"
+    DEPARTMENTS ||--o{ TEAMS : "configures organization teams"
+    DEPARTMENTS ||--o{ USERS : "assigns account department"
+    DEPARTMENTS ||--o{ SHIFTS : "configures shift catalog"
+    DEPARTMENTS ||--o{ POSITIONS : "configures department positions"
+    DEPARTMENTS ||--o{ HOLIDAYS : "scopes department holidays"
+    TEAMS ||--o{ USERS : "assigns current team"
+    TEAMS ||--o{ TEAM_MEMBERSHIPS : "manages membership history"
+    TEAMS ||--o{ HOLIDAYS : "scopes team holidays"
+    POSITIONS ||--o{ USERS : "assigns managed position"
+    USERS ||--o{ TEAMS : "assigns team Supervisor"
+    USERS ||--o{ TEAM_MEMBERSHIPS : "tracks managed memberships"
+    USERS ||--o{ USERS : "assigns reporting line"
+    USERS ||--o{ USER_IMAGES : "manages authorized images"
+    USERS ||--o{ INTERNSHIP_ASSIGNMENTS : "manages internship terms"
+    USERS ||--o| USER_AUTHENTICATIONS : "reads credential metadata"
+    USERS ||--o{ USER_SESSIONS : "reads org and manages own sessions"
+    USERS ||--o{ HOLIDAYS : "records holiday actors"
+    SHIFTS ||--o{ USERS : "assigns default shift"
+    USERS ||--o{ USER_SHIFT_ASSIGNMENTS : "schedules organization users"
+    SHIFTS ||--o{ USER_SHIFT_ASSIGNMENTS : "applies managed shifts"
+    USER_SHIFT_ASSIGNMENTS |o--o| ATTENDANCE : "links scheduled attendance"
+    USERS ||--o{ ATTENDANCE : "reads and corrects attendance"
+    SHIFTS ||--o{ ATTENDANCE : "evaluates scheduled attendance"
+    USERS ||--o{ LEAVE_REQUESTS : "reviews organization leave"
+    LEAVE_TYPES ||--o{ LEAVE_REQUESTS : "configures leave categories"
+    LEAVE_REQUESTS ||--o| ATTENDANCE : "records approved absence"
+    LEAVE_REQUESTS ||--o{ LEAVE_REQUEST_ATTACHMENTS : "reads authorized leave evidence"
+    USERS ||--o{ LEAVE_REQUEST_ATTACHMENTS : "identifies leave uploader"
+    APPEAL_TYPES ||--o{ APPEALS : "reads appeal categories"
+    USERS ||--o{ APPEALS : "reviews organization appeals"
+    ATTENDANCE ||--o{ APPEALS : "supports correction review"
+    APPEALS ||--o{ APPEAL_ATTACHMENTS : "reads authorized appeal evidence"
+    USERS ||--o{ APPEAL_ATTACHMENTS : "identifies appeal uploader"
+    USERS ||--o{ TIME_MOTION_ENTRIES : "reads organization activities"
+    ATTENDANCE ||--o{ TIME_MOTION_ENTRIES : "links daily activities"
+    USERS ||--o{ LOGS : "audits organization activity"
+    USERS ||--o{ NOTIFICATIONS : "reads delivery metadata"
 ```
 
-### Intern ERD Permissions
+### Role-specific entities and fields
 
-| Entity | Scope | Create | Read | Update | Delete |
-|---|---|:---:|:---:|:---:|:---:|
-| `ROLES` | Own role definition | — | ✓ | — | — |
-| `POSITIONS` | Assigned position | — | ✓ | — | — |
-| `USERS` | Own profile | — | ✓ | Safe profile fields | — |
-| `TEAM_MEMBERSHIPS` | Own membership history | — | ✓ | — | — |
-| `USER_IMAGES` | Own images | ✓ | ✓ | ✓ | Own images |
-| `INTERNSHIP_ASSIGNMENTS` | Own assignment | — | ✓ | — | — |
-| `USER_AUTHENTICATIONS` | Own credentials | System | — | Password change/reset workflow | — |
-| `PASSWORD_RESET_TOKENS` | Own recovery requests | Request reset | — | System consumes | — |
-| `USER_SESSIONS` | Own sessions | Sign in | Own metadata | Heartbeat/sign-out | — |
-| `DEPARTMENTS` | Assigned department | — | ✓ | — | — |
-| `TEAMS` | Assigned team | — | ✓ | — | — |
-| `SHIFTS` | Assigned shift | — | ✓ | — | — |
-| `HOLIDAYS` | Applicable calendar | — | ✓ | — | — |
-| `USER_SHIFT_ASSIGNMENTS` | Own dated assignments | — | ✓ | — | — |
-| `ATTENDANCE` | Own records | Clock in | ✓ | Clock out | — |
-| `LEAVE_TYPES` | Configuration | — | ✓ | — | — |
-| `LEAVE_REQUESTS` | Own requests | ✓ | ✓ | — | Pending only |
-| `LEAVE_REQUEST_ATTACHMENTS` | Files on own leave requests | ✓ | ✓ | — | Own files |
-| `APPEAL_TYPES` | Configuration | — | ✓ | — | — |
-| `APPEALS` | Own appeals | ✓ | ✓ | — | Pending only |
-| `APPEAL_ATTACHMENTS` | Files on own appeals | ✓ | ✓ | — | Own files |
-| `TIME_MOTION_ENTRIES` | Own attendance activities | ✓ | ✓ | ✓ | Own entries |
-| `NOTIFICATIONS` | Own notifications | — | ✓ | Mark read | — |
-| `LOGS` | Own operational events | ✓ | — | — | — |
+| Entity | Record scope and readable fields | Fields the Admin may create or update |
+|---|---|---|
+| `ROLES` | Organization configuration: `id:string`, `role_name:string`, `role_level:number`, `description:string` | None; role definitions are read-only |
+| `DEPARTMENTS` | Organization: `id:string`, `department_name:string`, `description:string` | Create or update `department_name:string` and `description:string`; delete only when no protected references remain |
+| `POSITIONS` | Organization: `id:string`, `position_name:string`, `department_id:string`, `description:string`, `status:string`, `created_at:timestamp`, `updated_at:timestamp` | Create or update `position_name:string`, `department_id:string`, `description:string`, and `status:string`; use `status:string` for archival |
+| `TEAMS` | Organization: `id:string`, `team_name:string`, `department_id:string`, `supervisor_id:string` | Create or update `team_name:string`, `department_id:string`, and `supervisor_id:string`; archive referenced teams rather than hard-delete |
+| `TEAM_MEMBERSHIPS` | Organization: `id:string`, `team_id:string`, `user_id:string`, `start_date:string`, `end_date:string`, `status:string`, `assigned_by:string`, `created_at:timestamp` | Create assignments using `team_id:string`, `user_id:string`, `start_date:string`, and `status:string`; end or reassign using `end_date:string` and `status:string`; actor and timestamp are backend-managed |
+| `USERS` | Organization: all Master fields — `uid:string`, `employee_number:string`, `first_name:string`, `last_name:string`, `email:string`, `role_id:string`, `department_id:string`, `current_team_id:string`, `supervisor_id:string`, `position_id:string`, `default_shift_id:string`, `access_expires_at:timestamp`, `status:string`, `created_at:timestamp`, `updated_at:timestamp`, `deactivated_at:timestamp`, `deactivated_by:string` | Except on protected Super Admin rows, create or update `employee_number:string`, `first_name:string`, `last_name:string`, `email:string`, `role_id:string`, `department_id:string`, `current_team_id:string`, `supervisor_id:string`, `position_id:string`, `default_shift_id:string`, `access_expires_at:timestamp`, and `status:string`; deactivation workflow sets audit fields |
+| `USER_IMAGES` | Organization: `id:string`, `user_id:string`, `image_url:string`, `source_provider:string`, `is_primary:boolean`, `created_at:timestamp`, `updated_at:timestamp` | Create, update, or remove organization images through the upload workflow; set `image_url:string` and `is_primary:boolean`; provider and timestamps are backend-managed |
+| `INTERNSHIP_ASSIGNMENTS` | Organization: `id:string`, `user_id:string`, `start_date:string`, `end_date:string`, `daily_required_hours:number`, `status:string`, `created_at:timestamp`, `updated_at:timestamp` | Create or update `user_id:string`, `start_date:string`, `end_date:string`, `daily_required_hours:number`, and `status:string`; removal follows retention rules |
+| `USER_AUTHENTICATIONS` | Organization metadata only: `id:string`, `user_id:string`, `email_verified:boolean`, `last_login_at:timestamp`, `password_changed_at:timestamp`, `created_at:timestamp`, `updated_at:timestamp` | Own password-change/reset workflow only; no direct credential field edit |
+| `USER_SESSIONS` | Organization session metadata: `id:string`, `user_id:string`, `signed_in_at:timestamp`, `last_seen_at:timestamp`, `signed_out_at:timestamp`, `status:string` | Own sign-in, heartbeat, and sign-out workflow only |
+| `SHIFTS` | Organization: `id:string`, `shift_name:string`, `start_time:string`, `end_time:string`, `grace_period_minutes:number`, `department_id:string` | Create, update, or delete `shift_name:string`, `start_time:string`, `end_time:string`, `grace_period_minutes:number`, and `department_id:string`, subject to reference checks |
+| `HOLIDAYS` | Organization: `id:string`, `holiday_name:string`, `holiday_date:string`, `scope_type:string`, `department_id:string`, `team_id:string`, `is_working_day:boolean`, `status:string`, `created_by:string`, `updated_by:string`, `created_at:timestamp`, `updated_at:timestamp` | Create or update `holiday_name:string`, `holiday_date:string`, `scope_type:string`, `department_id:string`, `team_id:string`, `is_working_day:boolean`, and `status:string`; actors and timestamps are backend-managed; archive referenced records |
+| `USER_SHIFT_ASSIGNMENTS` | Organization: `id:string`, `user_id:string`, `shift_id:string`, `schedule_date:string`, `assigned_by:string`, `created_at:timestamp`, `updated_at:timestamp` | Create or update `user_id:string`, `shift_id:string`, and `schedule_date:string`; delete future assignments; actor and timestamps are backend-managed |
+| `ATTENDANCE` | Organization: all Master fields — `id:string`, `user_id:string`, `shift_id:string`, `shift_assignment_id:string`, `attendance_date:string`, `time_in:timestamp`, `time_out:timestamp`, `status:string`, `work_hours:number`, `maximum_work_hours:number`, `approved_leave_id:string`, `leave_duration:string`, `supervisor_id:string`, `clock_in_source:string`, `clock_out_source:string`, `verification_status:string`, `verification_reason:string`, `verified_by:string`, `verified_at:timestamp`, `last_corrected_by:string`, `last_corrected_at:timestamp` | Own clock-in/out; authorized correction workflow may change `shift_id:string`, `shift_assignment_id:string`, `time_in:timestamp`, `time_out:timestamp`, `status:string`, `maximum_work_hours:number`, `approved_leave_id:string`, and `leave_duration:string`; verification workflow sets `verification_status:string` and `verification_reason:string`; hours and audit fields are recalculated or stamped by the server |
+| `LEAVE_TYPES` | Organization: `id:string`, `leave_type_name:string`, `max_days_per_year:number` | Create, update, or delete `leave_type_name:string` and `max_days_per_year:number`, subject to reference checks |
+| `LEAVE_REQUESTS` | Organization: all Master fields — `id:string`, `user_id:string`, `leave_type_id:string`, `start_date:string`, `end_date:string`, `total_days:number`, `leave_duration:string`, `reason:string`, `status:string`, `approved_by:string`, `supervisor_id:string`, `decision_reason:string`, `submitted_at:timestamp`, `review_started_at:timestamp`, `decided_at:timestamp` | Create or withdraw own pending request; for authorized organization reviews, set `status:string` and `decision_reason:string`; reviewer and timestamps are backend-managed |
+| `LEAVE_REQUEST_ATTACHMENTS` | Organization: `id:string`, `leave_request_id:string`, `uploaded_by:string`, `file_name:string`, `file_url:string`, `file_type:string`, `file_size_bytes:number`, `uploaded_at:timestamp` | Upload or remove files on own pending requests; organization-wide read requires request authorization |
+| `APPEAL_TYPES` | Configuration: `id:string`, `type_code:string`, `type_name:string`, `requires_attendance:boolean`, `status:string` | None; Admin access is read-only |
+| `APPEALS` | Organization: all Master fields — `id:string`, `user_id:string`, `attendance_id:string`, `appeal_type_id:string`, `summary:string`, `reason:string`, `status:string`, `reviewed_by:string`, `supervisor_id:string`, `decision_reason:string`, `submitted_at:timestamp`, `review_started_at:timestamp`, `decided_at:timestamp` | Create or withdraw own pending appeal; for authorized organization reviews, set `status:string` and `decision_reason:string`; reviewer and timestamps are backend-managed |
+| `APPEAL_ATTACHMENTS` | Organization: `id:string`, `appeal_id:string`, `uploaded_by:string`, `file_name:string`, `file_url:string`, `file_type:string`, `file_size_bytes:number`, `uploaded_at:timestamp` | Upload or remove files on own pending appeals; organization-wide read requires appeal authorization |
+| `TIME_MOTION_ENTRIES` | Organization: `id:string`, `user_id:string`, `attendance_id:string`, `entry_date:string`, `start_time:string`, `end_time:string`, `entry_type:string`, `notes:string`, `created_at:timestamp`, `updated_at:timestamp` | Create, update, or remove own entries only |
+| `NOTIFICATIONS` | Organization delivery metadata: `id:string`, `user_id:string`, `notification_type:string`, `related_record_type:string`, `related_record_id:string`, `read_at:timestamp`, `created_at:timestamp`. Own inbox also exposes `title:string` and `message:string` | System creates notifications; Admin may update `read_at:timestamp` on own notifications |
+| `LOGS` | Organization audit records: `id:string`, `user_id:string`, `action:string`, `module:string`, `record_id:string`, `created_at:timestamp` | No direct write. Authorized actions append logs through the server; logs are immutable |
 
-## Supervisor ERD
+### Hidden, masked, and backend-managed fields
 
-**Scope:** Own records, assigned configuration, and direct-report team records.
+- `USER_AUTHENTICATIONS.password_hash` is masked from every Admin read. `PASSWORD_RESET_TOKENS` has no direct Admin field access; only the Admin’s own reset workflow may use it.
+- Raw passwords and reset tokens are never stored. The Admin cannot retrieve, set, export, or compare credential hashes.
+- Protected Super Admin account rows are readable only as required for administration and cannot be updated, deactivated, reassigned, or reset by an Admin.
+- Primary keys, `created_at`, `updated_at`, actor fields, calculated totals/hours, and review timestamps are backend-managed unless explicitly listed as writable.
+- Notification message bodies and attachment URLs require record-level authorization; audit logs are read-only and append-only.
+
+### Entity relationships
+
+- `ROLES 1:N USERS`; `DEPARTMENTS 1:N USERS`; `DEPARTMENTS 1:N TEAMS`; `DEPARTMENTS 1:N SHIFTS`; `DEPARTMENTS 1:N POSITIONS`; `DEPARTMENTS 1:N HOLIDAYS`.
+- `TEAMS 1:N USERS`; `TEAMS 1:N TEAM_MEMBERSHIPS`; `TEAMS 1:N HOLIDAYS`; `POSITIONS 1:N USERS`.
+- `USERS 1:N TEAMS`; `USERS 1:N USERS`; `USERS 1:N TEAM_MEMBERSHIPS`; `USERS 1:N USER_IMAGES`; `USERS 1:N INTERNSHIP_ASSIGNMENTS`.
+- `USERS 1:0..1 USER_AUTHENTICATIONS`; `USERS 1:N USER_SESSIONS`. Password-reset-token storage is intentionally outside direct Admin access.
+- `SHIFTS 1:N USERS`; `USERS 1:N USER_SHIFT_ASSIGNMENTS`; `SHIFTS 1:N USER_SHIFT_ASSIGNMENTS`; `USER_SHIFT_ASSIGNMENTS 0..1:0..1 ATTENDANCE`.
+- `USERS 1:N ATTENDANCE`; `SHIFTS 1:N ATTENDANCE`; reviewer/corrector `USERS 1:N ATTENDANCE`.
+- `LEAVE_TYPES 1:N LEAVE_REQUESTS`; `USERS 1:N LEAVE_REQUESTS`; `LEAVE_REQUESTS 1:N LEAVE_REQUEST_ATTACHMENTS`; `LEAVE_REQUESTS 1:0..1 ATTENDANCE`.
+- `APPEAL_TYPES 1:N APPEALS`; `USERS 1:N APPEALS`; `ATTENDANCE 1:N APPEALS`; `APPEALS 1:N APPEAL_ATTACHMENTS`.
+- `USERS 1:N TIME_MOTION_ENTRIES`; `ATTENDANCE 1:N TIME_MOTION_ENTRIES`; `USERS 1:N NOTIFICATIONS`; `USERS 1:N LOGS`.
+
+## Super Admin Role
+
+**Access level:** Full organization-wide administration and role configuration. “Full CRUD” applies to business fields, while credentials, audit history, generated values, and retention-protected records remain controlled.
+
+### Super Admin ERD
+
+This is the complete Super Admin access ERD. It shows all 24 Master entities, every role-visible field, and the privileged workflow represented by each connection. It does not rely on the Admin diagram as an inheritance shortcut. Credential hashes remain hidden even though recovery and session governance metadata is visible.
 
 ```mermaid
 erDiagram
     ROLES {
         string id PK
-        string role_name
-        number role_level
+        string role_name "Super Admin CRUD"
+        number role_level "authority order"
         string description
     }
     DEPARTMENTS {
         string id PK
-        string department_name
+        string department_name "Super Admin CRUD"
         string description
     }
     POSITIONS {
         string id PK
-        string position_name
+        string position_name "Super Admin CRUD"
         string department_id FK
         string description
-        string status
-        timestamp created_at
-        timestamp updated_at
+        string status "archive control"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
     }
     TEAMS {
         string id PK
-        string team_name
+        string team_name "Super Admin CRUD"
         string department_id FK
-        string supervisor_id FK
+        string supervisor_id FK "privileged assignment"
     }
     TEAM_MEMBERSHIPS {
         string id PK
@@ -878,8 +1206,8 @@ erDiagram
         string start_date
         string end_date
         string status
-        string assigned_by FK
-        timestamp created_at
+        string assigned_by FK "privileged actor"
+        timestamp created_at "backend managed"
     }
     USERS {
         string uid PK
@@ -887,27 +1215,27 @@ erDiagram
         string first_name
         string last_name
         string email
-        string role_id FK
+        string role_id FK "authority assignment"
         string department_id FK
         string current_team_id FK
         string supervisor_id FK
         string position_id FK
         string default_shift_id FK
         timestamp access_expires_at
-        string status
-        timestamp created_at
-        timestamp updated_at
-        timestamp deactivated_at
-        string deactivated_by FK
+        string status "account governance"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
+        timestamp deactivated_at "workflow managed"
+        string deactivated_by FK "privileged actor"
     }
     USER_IMAGES {
         string id PK
         string user_id FK
         string image_url
-        string source_provider
+        string source_provider "backend managed"
         boolean is_primary
-        timestamp created_at
-        timestamp updated_at
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
     }
     INTERNSHIP_ASSIGNMENTS {
         string id PK
@@ -915,40 +1243,38 @@ erDiagram
         string start_date
         string end_date
         number daily_required_hours
-        string status
-        timestamp created_at
-        timestamp updated_at
+        string status "Super Admin CRUD"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
     }
     USER_AUTHENTICATIONS {
         string id PK
         string user_id FK
-        string password_hash
-        boolean email_verified
-        timestamp last_login_at
-        timestamp password_changed_at
-        timestamp created_at
-        timestamp updated_at
+        boolean email_verified "metadata and workflow"
+        timestamp last_login_at "metadata only"
+        timestamp password_changed_at "server managed"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
     }
     PASSWORD_RESET_TOKENS {
         string id PK
         string user_authentication_id FK
-        string token_hash
-        timestamp expires_at
-        timestamp used_at
-        timestamp revoked_at
-        timestamp created_at
+        timestamp expires_at "metadata only"
+        timestamp used_at "metadata only"
+        timestamp revoked_at "revoke workflow"
+        timestamp created_at "backend managed"
     }
     USER_SESSIONS {
         string id PK
         string user_id FK
         timestamp signed_in_at
         timestamp last_seen_at
-        timestamp signed_out_at
-        string status
+        timestamp signed_out_at "revoke workflow"
+        string status "session governance"
     }
     SHIFTS {
         string id PK
-        string shift_name
+        string shift_name "Super Admin CRUD"
         string start_time
         string end_time
         number grace_period_minutes
@@ -956,26 +1282,26 @@ erDiagram
     }
     HOLIDAYS {
         string id PK
-        string holiday_name
+        string holiday_name "Super Admin CRUD"
         string holiday_date
         string scope_type
         string department_id FK
         string team_id FK
         boolean is_working_day
-        string status
-        string created_by FK
-        string updated_by FK
-        timestamp created_at
-        timestamp updated_at
+        string status "archive control"
+        string created_by FK "privileged actor"
+        string updated_by FK "privileged actor"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
     }
     USER_SHIFT_ASSIGNMENTS {
         string id PK
         string user_id FK
         string shift_id FK
         string schedule_date
-        string assigned_by FK
-        timestamp created_at
-        timestamp updated_at
+        string assigned_by FK "privileged actor"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
     }
     ATTENDANCE {
         string id PK
@@ -983,26 +1309,26 @@ erDiagram
         string shift_id FK
         string shift_assignment_id FK
         string attendance_date
-        timestamp time_in
-        timestamp time_out
-        string status
-        number work_hours
+        timestamp time_in "authorized correction"
+        timestamp time_out "authorized correction"
+        string status "authorized correction"
+        number work_hours "server calculated"
         number maximum_work_hours
         string approved_leave_id FK
         string leave_duration
         string supervisor_id FK
         string clock_in_source
         string clock_out_source
-        string verification_status
+        string verification_status "privileged decision"
         string verification_reason
-        string verified_by FK
-        timestamp verified_at
-        string last_corrected_by FK
-        timestamp last_corrected_at
+        string verified_by FK "privileged actor"
+        timestamp verified_at "backend managed"
+        string last_corrected_by FK "privileged actor"
+        timestamp last_corrected_at "backend managed"
     }
     LEAVE_TYPES {
         string id PK
-        string leave_type_name
+        string leave_type_name "Super Admin CRUD"
         number max_days_per_year
     }
     LEAVE_REQUESTS {
@@ -1011,33 +1337,33 @@ erDiagram
         string leave_type_id FK
         string start_date
         string end_date
-        number total_days
+        number total_days "server calculated"
         string leave_duration
         string reason
-        string status
-        string approved_by FK
+        string status "privileged decision"
+        string approved_by FK "privileged actor"
         string supervisor_id FK
         string decision_reason
-        timestamp submitted_at
-        timestamp review_started_at
-        timestamp decided_at
+        timestamp submitted_at "backend managed"
+        timestamp review_started_at "backend managed"
+        timestamp decided_at "backend managed"
     }
     LEAVE_REQUEST_ATTACHMENTS {
         string id PK
         string leave_request_id FK
         string uploaded_by FK
         string file_name
-        string file_url
+        string file_url "authorized record"
         string file_type
         number file_size_bytes
-        timestamp uploaded_at
+        timestamp uploaded_at "backend managed"
     }
     APPEAL_TYPES {
         string id PK
-        string type_code
+        string type_code "Super Admin CRUD"
         string type_name
         boolean requires_attendance
-        string status
+        string status "archive control"
     }
     APPEALS {
         string id PK
@@ -1046,23 +1372,23 @@ erDiagram
         string appeal_type_id FK
         string summary
         string reason
-        string status
-        string reviewed_by FK
+        string status "privileged decision"
+        string reviewed_by FK "privileged actor"
         string supervisor_id FK
         string decision_reason
-        timestamp submitted_at
-        timestamp review_started_at
-        timestamp decided_at
+        timestamp submitted_at "backend managed"
+        timestamp review_started_at "backend managed"
+        timestamp decided_at "backend managed"
     }
     APPEAL_ATTACHMENTS {
         string id PK
         string appeal_id FK
         string uploaded_by FK
         string file_name
-        string file_url
+        string file_url "authorized record"
         string file_type
         number file_size_bytes
-        timestamp uploaded_at
+        timestamp uploaded_at "backend managed"
     }
     TIME_MOTION_ENTRIES {
         string id PK
@@ -1072,178 +1398,119 @@ erDiagram
         string start_time
         string end_time
         string entry_type
-        string notes
-        timestamp created_at
-        timestamp updated_at
+        string notes "organization access"
+        timestamp created_at "backend managed"
+        timestamp updated_at "backend managed"
     }
     NOTIFICATIONS {
         string id PK
         string user_id FK
         string notification_type
-        string title
-        string message
+        string title "authorized purpose"
+        string message "authorized purpose"
         string related_record_type
         string related_record_id
         timestamp read_at
-        timestamp created_at
+        timestamp created_at "backend managed"
     }
     LOGS {
         string id PK
         string user_id FK
-        string action
-        string module
+        string action "organization audit"
+        string module "organization audit"
         string record_id
-        timestamp created_at
+        timestamp created_at "immutable"
     }
 
-    ROLES ||--o{ USERS : "classifies"
-    DEPARTMENTS ||--o{ TEAMS : "contains"
-    DEPARTMENTS ||--o{ USERS : "contains"
-    DEPARTMENTS ||--o{ SHIFTS : "owns"
-    DEPARTMENTS ||--o{ POSITIONS : "defines"
-    DEPARTMENTS ||--o{ HOLIDAYS : "scopes"
-    TEAMS ||--o{ USERS : "groups"
-    TEAMS ||--o{ TEAM_MEMBERSHIPS : "has membership history"
-    TEAMS ||--o{ HOLIDAYS : "scopes"
-    POSITIONS ||--o{ USERS : "assigns job titles"
-    USERS ||--o{ TEAMS : "supervises"
-    USERS ||--o{ TEAM_MEMBERSHIPS : "joins"
-    USERS ||--o{ USERS : "supervises"
-    USERS ||--o{ USER_IMAGES : "has images"
-    USERS ||--o{ INTERNSHIP_ASSIGNMENTS : "receives"
-    USERS ||--o| USER_AUTHENTICATIONS : "has local credentials"
-    USER_AUTHENTICATIONS ||--o{ PASSWORD_RESET_TOKENS : "issues reset tokens"
-    USERS ||--o{ USER_SESSIONS : "opens sessions"
-    USERS ||--o{ HOLIDAYS : "manages"
-    SHIFTS ||--o{ USERS : "is default for"
-    USERS ||--o{ USER_SHIFT_ASSIGNMENTS : "receives"
-    SHIFTS ||--o{ USER_SHIFT_ASSIGNMENTS : "defines"
-    USER_SHIFT_ASSIGNMENTS o|--o| ATTENDANCE : "sources"
-    USERS ||--o{ ATTENDANCE : "records"
-    USERS ||--o{ ATTENDANCE : "verifies or corrects"
-    SHIFTS ||--o{ ATTENDANCE : "applies to"
-    USERS ||--o{ LEAVE_REQUESTS : "submits"
-    LEAVE_TYPES ||--o{ LEAVE_REQUESTS : "categorizes"
-    LEAVE_REQUESTS ||--o| ATTENDANCE : "caps half-day credit"
-    LEAVE_REQUESTS ||--o{ LEAVE_REQUEST_ATTACHMENTS : "has"
-    USERS ||--o{ LEAVE_REQUEST_ATTACHMENTS : "uploads"
-    USERS ||--o{ LEAVE_REQUESTS : "approves"
-    APPEAL_TYPES ||--o{ APPEALS : "classifies"
-    USERS ||--o{ APPEALS : "submits"
-    ATTENDANCE ||--o{ APPEALS : "is disputed by"
-    USERS ||--o{ APPEALS : "reviews"
-    APPEALS ||--o{ APPEAL_ATTACHMENTS : "has"
-    USERS ||--o{ APPEAL_ATTACHMENTS : "uploads"
-    USERS ||--o{ TIME_MOTION_ENTRIES : "records"
-    ATTENDANCE ||--o{ TIME_MOTION_ENTRIES : "contains"
-    USERS ||--o{ LOGS : "generates"
-    USERS ||--o{ NOTIFICATIONS : "receives"
+    ROLES ||--o{ USERS : "configures user authority"
+    DEPARTMENTS ||--o{ TEAMS : "configures organization teams"
+    DEPARTMENTS ||--o{ USERS : "governs account department"
+    DEPARTMENTS ||--o{ SHIFTS : "configures shift catalog"
+    DEPARTMENTS ||--o{ POSITIONS : "configures department positions"
+    DEPARTMENTS ||--o{ HOLIDAYS : "configures department holidays"
+    TEAMS ||--o{ USERS : "governs current team"
+    TEAMS ||--o{ TEAM_MEMBERSHIPS : "governs membership history"
+    TEAMS ||--o{ HOLIDAYS : "configures team holidays"
+    POSITIONS ||--o{ USERS : "governs assigned position"
+    USERS ||--o{ TEAMS : "assigns team Supervisor"
+    USERS ||--o{ TEAM_MEMBERSHIPS : "governs user memberships"
+    USERS ||--o{ USERS : "governs reporting line"
+    USERS ||--o{ USER_IMAGES : "governs profile images"
+    USERS ||--o{ INTERNSHIP_ASSIGNMENTS : "governs internship terms"
+    USERS ||--o| USER_AUTHENTICATIONS : "governs credential metadata"
+    USER_AUTHENTICATIONS ||--o{ PASSWORD_RESET_TOKENS : "governs recovery metadata"
+    USERS ||--o{ USER_SESSIONS : "revokes organization sessions"
+    USERS ||--o{ HOLIDAYS : "audits holiday actors"
+    SHIFTS ||--o{ USERS : "governs default shift"
+    USERS ||--o{ USER_SHIFT_ASSIGNMENTS : "governs user schedules"
+    SHIFTS ||--o{ USER_SHIFT_ASSIGNMENTS : "configures assigned shift"
+    USER_SHIFT_ASSIGNMENTS |o--o| ATTENDANCE : "links scheduled attendance"
+    USERS ||--o{ ATTENDANCE : "reads verifies and corrects"
+    SHIFTS ||--o{ ATTENDANCE : "governs attendance shift"
+    USERS ||--o{ LEAVE_REQUESTS : "reviews organization leave"
+    LEAVE_TYPES ||--o{ LEAVE_REQUESTS : "configures leave categories"
+    LEAVE_REQUESTS ||--o| ATTENDANCE : "records approved absence"
+    LEAVE_REQUESTS ||--o{ LEAVE_REQUEST_ATTACHMENTS : "governs leave evidence"
+    USERS ||--o{ LEAVE_REQUEST_ATTACHMENTS : "audits leave uploader"
+    APPEAL_TYPES ||--o{ APPEALS : "configures appeal categories"
+    USERS ||--o{ APPEALS : "reviews organization appeals"
+    ATTENDANCE ||--o{ APPEALS : "governs correction review"
+    APPEALS ||--o{ APPEAL_ATTACHMENTS : "governs appeal evidence"
+    USERS ||--o{ APPEAL_ATTACHMENTS : "audits appeal uploader"
+    USERS ||--o{ TIME_MOTION_ENTRIES : "governs time motion records"
+    ATTENDANCE ||--o{ TIME_MOTION_ENTRIES : "links attendance activities"
+    USERS ||--o{ LOGS : "audits privileged activity"
+    USERS ||--o{ NOTIFICATIONS : "governs notification delivery"
 ```
 
-### Supervisor ERD Permissions
+### Role-specific entities and fields
 
-| Entity | Scope | Create | Read | Update | Delete |
-|---|---|:---:|:---:|:---:|:---:|
-| `ROLES` | Own/team role definitions | — | ✓ | — | — |
-| `POSITIONS` | Assigned/team positions | — | ✓ | — | — |
-| `USERS` | Own profile and direct reports | — | ✓ | Own safe fields | — |
-| `TEAM_MEMBERSHIPS` | Own and team history | Team assignments | ✓ | End team assignment | — |
-| `USER_IMAGES` | Own and direct-report images | Own | ✓ | Own | Own |
-| `INTERNSHIP_ASSIGNMENTS` | Own and team assignments | Team | ✓ | Team | Team |
-| `USER_AUTHENTICATIONS` | Own credentials | System | — | Password change/reset workflow | — |
-| `PASSWORD_RESET_TOKENS` | Own recovery requests | Request reset | — | System consumes | — |
-| `USER_SESSIONS` | Own sessions | Sign in | Own metadata | Heartbeat/sign-out | — |
-| `DEPARTMENTS` | Assigned configuration | — | ✓ | — | — |
-| `TEAMS` | Own and supervised teams | — | ✓ | — | — |
-| `SHIFTS` | Assigned/team configuration | — | ✓ | — | — |
-| `HOLIDAYS` | Applicable calendar | — | ✓ | — | — |
-| `USER_SHIFT_ASSIGNMENTS` | Own and team dated assignments | Team | ✓ | Team | Team future assignments |
-| `ATTENDANCE` | Own and authorized direct-report records | Own clock in | ✓ | Own clock out; team verification decisions with denial reason | — |
-| `LEAVE_TYPES` | Configuration | — | ✓ | — | — |
-| `LEAVE_REQUESTS` | Own and team requests | Own | ✓ | Team decisions | Own pending |
-| `LEAVE_REQUEST_ATTACHMENTS` | Files on own and team leave requests | Own | ✓ | — | Own files |
-| `APPEAL_TYPES` | Configuration | — | ✓ | — | — |
-| `APPEALS` | Own and team appeals | Own | ✓ | Team decisions | Own pending |
-| `APPEAL_ATTACHMENTS` | Files on own and team appeals | Own | ✓ | — | Own files |
-| `TIME_MOTION_ENTRIES` | Own and team attendance activities | Own | ✓ | Own | Own |
-| `NOTIFICATIONS` | Own notifications | — | ✓ | Mark read | — |
-| `LOGS` | Own operational events | ✓ | — | — | — |
+| Entity | Record scope and readable fields | Fields the Super Admin may create or update |
+|---|---|---|
+| `ROLES` | Organization: `id:string`, `role_name:string`, `role_level:number`, `description:string` | Create or update `role_name:string`, `role_level:number`, and `description:string`; delete only an unassigned role |
+| `DEPARTMENTS` | Organization: `id:string`, `department_name:string`, `description:string` | Create or update `department_name:string` and `description:string`; delete only when no protected references remain |
+| `POSITIONS` | Organization: `id:string`, `position_name:string`, `department_id:string`, `description:string`, `status:string`, `created_at:timestamp`, `updated_at:timestamp` | Create or update `position_name:string`, `department_id:string`, `description:string`, and `status:string`; use archival for referenced positions |
+| `TEAMS` | Organization: `id:string`, `team_name:string`, `department_id:string`, `supervisor_id:string` | Create or update `team_name:string`, `department_id:string`, and `supervisor_id:string`; archive referenced teams |
+| `TEAM_MEMBERSHIPS` | Organization: `id:string`, `team_id:string`, `user_id:string`, `start_date:string`, `end_date:string`, `status:string`, `assigned_by:string`, `created_at:timestamp` | Create assignments using `team_id:string`, `user_id:string`, `start_date:string`, and `status:string`; end or reassign using `end_date:string` and `status:string`; actor and timestamp are backend-managed |
+| `USERS` | Organization: all Master fields — `uid:string`, `employee_number:string`, `first_name:string`, `last_name:string`, `email:string`, `role_id:string`, `department_id:string`, `current_team_id:string`, `supervisor_id:string`, `position_id:string`, `default_shift_id:string`, `access_expires_at:timestamp`, `status:string`, `created_at:timestamp`, `updated_at:timestamp`, `deactivated_at:timestamp`, `deactivated_by:string` | Create or update all business fields: `employee_number:string`, `first_name:string`, `last_name:string`, `email:string`, `role_id:string`, `department_id:string`, `current_team_id:string`, `supervisor_id:string`, `position_id:string`, `default_shift_id:string`, `access_expires_at:timestamp`, and `status:string`; deactivation workflow sets audit fields |
+| `USER_IMAGES` | Organization: `id:string`, `user_id:string`, `image_url:string`, `source_provider:string`, `is_primary:boolean`, `created_at:timestamp`, `updated_at:timestamp` | Create, update, or remove images through the upload workflow; set `user_id:string`, `image_url:string`, and `is_primary:boolean`; provider and timestamps are backend-managed |
+| `INTERNSHIP_ASSIGNMENTS` | Organization: `id:string`, `user_id:string`, `start_date:string`, `end_date:string`, `daily_required_hours:number`, `status:string`, `created_at:timestamp`, `updated_at:timestamp` | Create or update `user_id:string`, `start_date:string`, `end_date:string`, `daily_required_hours:number`, and `status:string`; removal follows retention rules |
+| `USER_AUTHENTICATIONS` | Organization metadata only: `id:string`, `user_id:string`, `email_verified:boolean`, `last_login_at:timestamp`, `password_changed_at:timestamp`, `created_at:timestamp`, `updated_at:timestamp` | Create local-credential enrollment and force-reset workflows; the server alone writes `password_hash:string`, login timestamps, and password-change timestamps |
+| `PASSWORD_RESET_TOKENS` | Organization recovery metadata: `id:string`, `user_authentication_id:string`, `expires_at:timestamp`, `used_at:timestamp`, `revoked_at:timestamp`, `created_at:timestamp` | Issue, consume, or revoke through the reset workflow; the server writes token metadata and the hidden `token_hash:string` |
+| `USER_SESSIONS` | Organization: `id:string`, `user_id:string`, `signed_in_at:timestamp`, `last_seen_at:timestamp`, `signed_out_at:timestamp`, `status:string` | Create through sign-in; update heartbeat, sign-out, or revocation state; delete only expired sessions under retention policy |
+| `SHIFTS` | Organization: `id:string`, `shift_name:string`, `start_time:string`, `end_time:string`, `grace_period_minutes:number`, `department_id:string` | Create, update, or delete `shift_name:string`, `start_time:string`, `end_time:string`, `grace_period_minutes:number`, and `department_id:string`, subject to reference checks |
+| `HOLIDAYS` | Organization: `id:string`, `holiday_name:string`, `holiday_date:string`, `scope_type:string`, `department_id:string`, `team_id:string`, `is_working_day:boolean`, `status:string`, `created_by:string`, `updated_by:string`, `created_at:timestamp`, `updated_at:timestamp` | Create or update `holiday_name:string`, `holiday_date:string`, `scope_type:string`, `department_id:string`, `team_id:string`, `is_working_day:boolean`, and `status:string`; actors and timestamps are backend-managed; archive referenced records |
+| `USER_SHIFT_ASSIGNMENTS` | Organization: `id:string`, `user_id:string`, `shift_id:string`, `schedule_date:string`, `assigned_by:string`, `created_at:timestamp`, `updated_at:timestamp` | Create or update `user_id:string`, `shift_id:string`, and `schedule_date:string`; delete future assignments; actor and timestamps are backend-managed |
+| `ATTENDANCE` | Organization: all Master fields — `id:string`, `user_id:string`, `shift_id:string`, `shift_assignment_id:string`, `attendance_date:string`, `time_in:timestamp`, `time_out:timestamp`, `status:string`, `work_hours:number`, `maximum_work_hours:number`, `approved_leave_id:string`, `leave_duration:string`, `supervisor_id:string`, `clock_in_source:string`, `clock_out_source:string`, `verification_status:string`, `verification_reason:string`, `verified_by:string`, `verified_at:timestamp`, `last_corrected_by:string`, `last_corrected_at:timestamp` | Own clock-in/out workflow only creates attendance; authorized correction may change `shift_id:string`, `shift_assignment_id:string`, `attendance_date:string`, `time_in:timestamp`, `time_out:timestamp`, `status:string`, `maximum_work_hours:number`, `approved_leave_id:string`, and `leave_duration:string`; verification sets `verification_status:string` and `verification_reason:string`; derived hours and audit fields are backend-managed |
+| `LEAVE_TYPES` | Organization: `id:string`, `leave_type_name:string`, `max_days_per_year:number` | Create, update, or delete `leave_type_name:string` and `max_days_per_year:number`, subject to reference checks |
+| `LEAVE_REQUESTS` | Organization: all Master fields — `id:string`, `user_id:string`, `leave_type_id:string`, `start_date:string`, `end_date:string`, `total_days:number`, `leave_duration:string`, `reason:string`, `status:string`, `approved_by:string`, `supervisor_id:string`, `decision_reason:string`, `submitted_at:timestamp`, `review_started_at:timestamp`, `decided_at:timestamp` | Create or withdraw only the Super Admin’s own pending request using `leave_type_id:string`, `start_date:string`, `end_date:string`, `leave_duration:string`, and `reason:string`; organization review decisions set `status:string` and `decision_reason:string`; the server calculates totals and stamps actors/timestamps |
+| `LEAVE_REQUEST_ATTACHMENTS` | Organization: `id:string`, `leave_request_id:string`, `uploaded_by:string`, `file_name:string`, `file_url:string`, `file_type:string`, `file_size_bytes:number`, `uploaded_at:timestamp` | Upload or remove authorized files; storage workflow populates file metadata, URL, actor, and timestamp |
+| `APPEAL_TYPES` | Organization: `id:string`, `type_code:string`, `type_name:string`, `requires_attendance:boolean`, `status:string` | Create or update `type_code:string`, `type_name:string`, `requires_attendance:boolean`, and `status:string`; archive referenced types |
+| `APPEALS` | Organization: all Master fields — `id:string`, `user_id:string`, `attendance_id:string`, `appeal_type_id:string`, `summary:string`, `reason:string`, `status:string`, `reviewed_by:string`, `supervisor_id:string`, `decision_reason:string`, `submitted_at:timestamp`, `review_started_at:timestamp`, `decided_at:timestamp` | Create or withdraw only the Super Admin’s own pending appeal using `attendance_id:string`, `appeal_type_id:string`, `summary:string`, and `reason:string`; organization review decisions set `status:string` and `decision_reason:string`; reviewer and timestamps are backend-managed |
+| `APPEAL_ATTACHMENTS` | Organization: `id:string`, `appeal_id:string`, `uploaded_by:string`, `file_name:string`, `file_url:string`, `file_type:string`, `file_size_bytes:number`, `uploaded_at:timestamp` | Upload or remove authorized files; storage workflow populates file metadata, URL, actor, and timestamp |
+| `TIME_MOTION_ENTRIES` | Organization: `id:string`, `user_id:string`, `attendance_id:string`, `entry_date:string`, `start_time:string`, `end_time:string`, `entry_type:string`, `notes:string`, `created_at:timestamp`, `updated_at:timestamp` | Create or update `user_id:string`, `attendance_id:string`, `entry_date:string`, `start_time:string`, `end_time:string`, `entry_type:string`, and `notes:string`; deletion follows retention policy |
+| `NOTIFICATIONS` | Organization: `id:string`, `user_id:string`, `notification_type:string`, `title:string`, `message:string`, `related_record_type:string`, `related_record_id:string`, `read_at:timestamp`, `created_at:timestamp` | Create delivery requests using `user_id:string`, `notification_type:string`, `title:string`, `message:string`, `related_record_type:string`, and `related_record_id:string`; recipient or system updates `read_at:timestamp`; deletion follows retention policy |
+| `LOGS` | Organization: `id:string`, `user_id:string`, `action:string`, `module:string`, `record_id:string`, `created_at:timestamp` | No direct update or delete. Authorized actions append logs through the server |
 
-## Admin ERD
+### Hidden, masked, and backend-managed fields
 
-**Scope:** Organization-wide data, except protected Super Admin account changes. Role definitions are read-only.
+- `USER_AUTHENTICATIONS.password_hash` and `PASSWORD_RESET_TOKENS.token_hash` are never readable, including by a Super Admin. Raw passwords and reset tokens are never stored.
+- Credential creation, password reset, token issue/consumption, and session invalidation must run through server workflows; direct hash edits are prohibited.
+- Primary keys, audit timestamps, actor IDs, calculated values, and automatic status transitions are backend-managed unless explicitly listed as business inputs.
+- `LOGS` is append-only. Historical attendance, decisions, and assignments follow retention or archival rules even when the role otherwise has full CRUD.
+- Attachment URLs and notification contents still require an authorized business purpose; Super Admin access must be audited.
 
-[Mermaid source](diagrams/admin-erd.mmd) · [SVG](diagrams/admin-erd.svg) · [PNG](diagrams/admin-erd.png)
+### Entity relationships
 
-![Admin ERD](diagrams/admin-erd.png)
-
-### Admin ERD Permissions
-
-| Entity | Scope | Create | Read | Update | Delete |
-|---|---|:---:|:---:|:---:|:---:|
-| `ROLES` | Configuration | — | ✓ | — | — |
-| `POSITIONS` | Organization | ✓ | ✓ | ✓ | Archive only |
-| `USERS` | Organization except protected Super Admin changes | ✓ | ✓ | ✓ | — |
-| `TEAM_MEMBERSHIPS` | Organization | ✓ | ✓ | End/reassign | — |
-| `USER_IMAGES` | Organization | ✓ | ✓ | ✓ | ✓ |
-| `INTERNSHIP_ASSIGNMENTS` | Organization | ✓ | ✓ | ✓ | ✓ |
-| `USER_AUTHENTICATIONS` | Organization account metadata; own credentials | System | Metadata only; no hashes | Own password change/reset | — |
-| `PASSWORD_RESET_TOKENS` | Own recovery requests | Request reset | — | System consumes | — |
-| `USER_SESSIONS` | Organization read; own writes | Own | ✓ | Own | — |
-| `DEPARTMENTS` | Organization | ✓ | ✓ | ✓ | ✓ |
-| `TEAMS` | Organization | ✓ | ✓ | ✓ | Archive only |
-| `SHIFTS` | Organization | ✓ | ✓ | ✓ | ✓ |
-| `HOLIDAYS` | Organization | ✓ | ✓ | ✓ | Archive only |
-| `USER_SHIFT_ASSIGNMENTS` | Organization | ✓ | ✓ | ✓ | Future assignments |
-| `ATTENDANCE` | Organization | Own clock in | ✓ | Own clock out; authorized corrections and verification | — |
-| `LEAVE_TYPES` | Organization | ✓ | ✓ | ✓ | ✓ |
-| `LEAVE_REQUESTS` | Organization | Own | ✓ | Decision fields | Own pending |
-| `LEAVE_REQUEST_ATTACHMENTS` | Organization | Own | ✓ | — | Own files |
-| `APPEAL_TYPES` | Configuration | — | ✓ | — | — |
-| `APPEALS` | Organization | Own | ✓ | Decision fields | Own pending |
-| `APPEAL_ATTACHMENTS` | Organization | Own | ✓ | — | Own files |
-| `TIME_MOTION_ENTRIES` | Organization | Own | ✓ | Own | Own |
-| `NOTIFICATIONS` | Organization delivery; own inbox | System | ✓ | Mark own read | — |
-| `LOGS` | Organization | Own events | ✓ | — | — |
-
-## Super Admin ERD
-
-**Scope:** Complete organization-wide model and role configuration.
-
-The full Super Admin relationship diagram is rendered as a static image so GitHub does not have to process a fifth large inline Mermaid ERD. Canonical entity fields remain defined in the Master ERD.
-
-[Mermaid source](diagrams/super-admin-erd.mmd) · [SVG](diagrams/super-admin-erd.svg) · [PNG](diagrams/super-admin-erd.png)
-
-![Super Admin ERD](diagrams/super-admin-erd.png)
-
-### Super Admin ERD Permissions
-
-| Entity | Scope | Create | Read | Update | Delete |
-|---|---|:---:|:---:|:---:|:---:|
-| `ROLES` | Configuration | ✓ | ✓ | ✓ | ✓ |
-| `POSITIONS` | Organization | ✓ | ✓ | ✓ | Archive only |
-| `USERS` | Organization | ✓ | ✓ | ✓ | — |
-| `TEAM_MEMBERSHIPS` | Organization | ✓ | ✓ | End/reassign | — |
-| `USER_IMAGES` | Organization | ✓ | ✓ | ✓ | ✓ |
-| `INTERNSHIP_ASSIGNMENTS` | Organization | ✓ | ✓ | ✓ | ✓ |
-| `USER_AUTHENTICATIONS` | Organization account metadata | System | Metadata only; no hashes | Force reset or lock | — |
-| `PASSWORD_RESET_TOKENS` | Organization recovery metadata | System | Metadata only; no token hashes | System consumes | Retention policy |
-| `USER_SESSIONS` | Organization | ✓ | ✓ | ✓ | Expired sessions |
-| `DEPARTMENTS` | Organization | ✓ | ✓ | ✓ | ✓ |
-| `TEAMS` | Organization | ✓ | ✓ | ✓ | Archive only |
-| `SHIFTS` | Organization | ✓ | ✓ | ✓ | ✓ |
-| `HOLIDAYS` | Organization | ✓ | ✓ | ✓ | Archive only |
-| `USER_SHIFT_ASSIGNMENTS` | Organization | ✓ | ✓ | ✓ | Future assignments |
-| `ATTENDANCE` | Organization | Own clock in | ✓ | Authorized corrections and verification | — |
-| `LEAVE_TYPES` | Organization | ✓ | ✓ | ✓ | ✓ |
-| `LEAVE_REQUESTS` | Organization | Own | ✓ | Decision fields | Own pending |
-| `LEAVE_REQUEST_ATTACHMENTS` | Organization | ✓ | ✓ | — | ✓ |
-| `APPEAL_TYPES` | Configuration | ✓ | ✓ | ✓ | Archive only |
-| `APPEALS` | Organization | Own | ✓ | Decision fields | Own pending |
-| `APPEAL_ATTACHMENTS` | Organization | ✓ | ✓ | — | ✓ |
-| `TIME_MOTION_ENTRIES` | Organization | ✓ | ✓ | ✓ | ✓ |
-| `NOTIFICATIONS` | Organization | System | ✓ | ✓ | Retention policy |
-| `LOGS` | Organization | Own events | ✓ | — | — |
+- `ROLES 1:N USERS`; `DEPARTMENTS 1:N USERS`; `DEPARTMENTS 1:N TEAMS`; `DEPARTMENTS 1:N SHIFTS`; `DEPARTMENTS 1:N POSITIONS`; `DEPARTMENTS 1:N HOLIDAYS`.
+- `TEAMS 1:N USERS`; `TEAMS 1:N TEAM_MEMBERSHIPS`; `TEAMS 1:N HOLIDAYS`; `POSITIONS 1:N USERS`.
+- `USERS 1:N TEAMS`; `USERS 1:N USERS`; `USERS 1:N TEAM_MEMBERSHIPS`; `USERS 1:N USER_IMAGES`; `USERS 1:N INTERNSHIP_ASSIGNMENTS`.
+- `USERS 1:0..1 USER_AUTHENTICATIONS`; `USER_AUTHENTICATIONS 1:N PASSWORD_RESET_TOKENS`; `USERS 1:N USER_SESSIONS`.
+- `USERS 1:N HOLIDAYS`; `SHIFTS 1:N USERS`; `USERS 1:N USER_SHIFT_ASSIGNMENTS`; `SHIFTS 1:N USER_SHIFT_ASSIGNMENTS`.
+- `USER_SHIFT_ASSIGNMENTS 0..1:0..1 ATTENDANCE`; `USERS 1:N ATTENDANCE`; `SHIFTS 1:N ATTENDANCE`; reviewer/corrector `USERS 1:N ATTENDANCE`.
+- `LEAVE_TYPES 1:N LEAVE_REQUESTS`; `USERS 1:N LEAVE_REQUESTS`; `LEAVE_REQUESTS 1:N LEAVE_REQUEST_ATTACHMENTS`; `USERS 1:N LEAVE_REQUEST_ATTACHMENTS`; `LEAVE_REQUESTS 1:0..1 ATTENDANCE`.
+- `APPEAL_TYPES 1:N APPEALS`; `USERS 1:N APPEALS`; `ATTENDANCE 1:N APPEALS`; `APPEALS 1:N APPEAL_ATTACHMENTS`; `USERS 1:N APPEAL_ATTACHMENTS`.
+- `USERS 1:N TIME_MOTION_ENTRIES`; `ATTENDANCE 1:N TIME_MOTION_ENTRIES`; `USERS 1:N NOTIFICATIONS`; `USERS 1:N LOGS`.
 
 ## ERD Constraints
 
