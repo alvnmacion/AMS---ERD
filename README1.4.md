@@ -649,17 +649,17 @@ The Intern is the owner of every user-scoped row in this view. Configuration tab
 ```mermaid
 erDiagram
     USERS {
-        string uid PK "signed-in Intern"
-        string first_name "own profile"
-        string last_name "own profile"
-        string email "own profile"
-        string supervisor_id FK "assigned Supervisor"
-        string default_shift_id FK "fallback shift"
-        string status "own account state"
+        string uid PK
+        string first_name
+        string last_name
+        string email
+        string supervisor_id FK
+        string default_shift_id FK
+        string status
     }
     INTERNSHIP_ASSIGNMENTS {
         string id PK
-        string user_id FK "own user only"
+        string user_id FK
         string start_date
         string end_date
         number daily_required_hours
@@ -674,18 +674,18 @@ erDiagram
     }
     USER_SHIFT_ASSIGNMENTS {
         string id PK
-        string user_id FK "own user only"
+        string user_id FK
         string shift_id FK
         string schedule_date
     }
     ATTENDANCE {
         string id PK
-        string user_id FK "own user only"
+        string user_id FK
         string shift_id FK
         string shift_assignment_id FK
         string attendance_date
-        timestamp time_in "clock-in workflow"
-        timestamp time_out "clock-out workflow"
+        timestamp time_in
+        timestamp time_out
         string status
         number work_hours
         string verification_status
@@ -693,7 +693,7 @@ erDiagram
     }
     TIME_MOTION_ENTRIES {
         string id PK
-        string user_id FK "own user only"
+        string user_id FK
         string attendance_id FK
         string entry_date
         string start_time
@@ -703,34 +703,34 @@ erDiagram
     }
     LEAVE_REQUESTS {
         string id PK
-        string user_id FK "own user only"
+        string user_id FK
         string leave_type_id FK
         string start_date
         string end_date
         string leave_duration
         string reason
         string status
-        string decision_reason "read result"
+        string decision_reason
     }
     APPEALS {
         string id PK
-        string user_id FK "own user only"
+        string user_id FK
         string attendance_id FK
         string appeal_type_id FK
         string summary
         string reason
         string status
-        string decision_reason "read result"
+        string decision_reason
     }
     NOTIFICATIONS {
         string id PK
-        string user_id FK "own inbox only"
+        string user_id FK
         string notification_type
         string title
         string message
         string related_record_type
         string related_record_id
-        timestamp read_at "Intern may mark read"
+        timestamp read_at
     }
 
     USERS ||--o{ INTERNSHIP_ASSIGNMENTS : "reads own OJT requirement"
@@ -807,88 +807,88 @@ erDiagram
         string team_name
         string department_id FK
         string parent_team_id FK
-        string supervisor_id FK "signed-in Supervisor"
+        string supervisor_id FK
         string description
         string status
     }
     USERS {
         string uid PK
-        string first_name "self or direct report"
-        string last_name "self or direct report"
-        string email "self or direct report"
+        string first_name
+        string last_name
+        string email
         string role_id FK
         string department_id FK
         string current_team_id FK
-        string supervisor_id FK "authorization boundary"
+        string supervisor_id FK
         string position_id FK
         string status
     }
     TEAM_MEMBERSHIPS {
         string id PK
-        string team_id FK "supervised team only"
-        string user_id FK "direct report only"
+        string team_id FK
+        string user_id FK
         string start_date
         string end_date
         string status
-        string assigned_by FK "Supervisor actor"
+        string assigned_by FK
     }
     USER_SHIFT_ASSIGNMENTS {
         string id PK
-        string user_id FK "direct report only"
+        string user_id FK
         string shift_id FK
         string schedule_date
-        string assigned_by FK "Supervisor actor"
+        string assigned_by FK
     }
     ATTENDANCE {
         string id PK
-        string user_id FK "self or direct report"
+        string user_id FK
         string shift_assignment_id FK
         string attendance_date
         timestamp time_in
         timestamp time_out
         string status
         number work_hours
-        string verification_status "Supervisor decision"
-        string verification_reason "required when denied"
-        string verified_by FK "Supervisor actor"
+        string verification_status
+        string verification_reason
+        string verified_by FK
         timestamp verified_at
     }
     LEAVE_REQUESTS {
         string id PK
-        string user_id FK "self or direct report"
+        string user_id FK
         string leave_type_id FK
         string start_date
         string end_date
         string reason
-        string status "Supervisor decision"
-        string approved_by FK "Supervisor actor"
+        string status
+        string approved_by FK
         string decision_reason
         timestamp decided_at
     }
     APPEALS {
         string id PK
-        string user_id FK "self or direct report"
+        string user_id FK
         string attendance_id FK
         string appeal_type_id FK
         string summary
         string reason
-        string status "Supervisor decision"
-        string reviewed_by FK "Supervisor actor"
+        string status
+        string reviewed_by FK
         string decision_reason
         timestamp decided_at
     }
     APPEAL_DECISIONS {
         string id PK
         string appeal_id FK
-        string decision "Supervisor decision"
+        string decision
         string reason
-        string decided_by FK "Supervisor actor"
+        string decided_by FK
         timestamp decided_at
         string supersedes_decision_id FK
     }
     TIME_MOTION_ENTRIES {
         string id PK
-        string user_id FK "self or direct report"
+        string user_id FK
         string attendance_id FK
         string entry_date
         string start_time
@@ -973,54 +973,54 @@ This is the complete Admin access ERD. It shows all 26 entities directly accessi
 erDiagram
     ROLES {
         string id PK
-        string role_name "read only"
-        number role_level "read only"
-        string description "read only"
+        string role_name
+        number role_level
+        string description
     }
     ORGANIZATIONAL_UNITS {
         string id PK
-        string unit_name "read only"
-        string unit_type "read only"
+        string unit_name
+        string unit_type
         string parent_unit_id FK
         string status
         string created_by FK
         string updated_by FK
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        timestamp created_at
+        timestamp updated_at
     }
     DEPARTMENTS {
         string id PK
         string organizational_unit_id FK
-        string department_name "Admin CRUD"
+        string department_name
         string description
         string supervisor_id FK
         string status
         string created_by FK
         string updated_by FK
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        timestamp created_at
+        timestamp updated_at
     }
     POSITIONS {
         string id PK
-        string position_name "Admin CRUD"
+        string position_name
         string department_id FK
         string description
-        string status "archive control"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        string status
+        timestamp created_at
+        timestamp updated_at
     }
     TEAMS {
         string id PK
-        string team_name "Admin CRUD"
+        string team_name
         string department_id FK
         string parent_team_id FK
-        string supervisor_id FK "Admin assignment"
+        string supervisor_id FK
         string description
         string status
         string created_by FK
         string updated_by FK
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        timestamp created_at
+        timestamp updated_at
     }
     DEPARTMENT_MEMBERSHIPS {
         string id PK
@@ -1030,8 +1030,8 @@ erDiagram
         string start_date
         string end_date
         string status
-        string assigned_by FK "Admin actor"
-        timestamp created_at "backend managed"
+        string assigned_by FK
+        timestamp created_at
     }
     TEAM_MEMBERSHIPS {
         string id PK
@@ -1040,36 +1040,36 @@ erDiagram
         string start_date
         string end_date
         string status
-        string assigned_by FK "Admin actor"
-        timestamp created_at "backend managed"
+        string assigned_by FK
+        timestamp created_at
     }
     USERS {
         string uid PK
-        string employee_number "managed business field"
+        string employee_number
         string first_name
         string last_name
         string email
-        string role_id FK "except protected account"
+        string role_id FK
         string department_id FK
         string current_team_id FK
         string supervisor_id FK
         string position_id FK
         string default_shift_id FK
         timestamp access_expires_at
-        string status "lifecycle control"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
-        timestamp deactivated_at "workflow managed"
-        string deactivated_by FK "Admin actor"
+        string status
+        timestamp created_at
+        timestamp updated_at
+        timestamp deactivated_at
+        string deactivated_by FK
     }
     USER_IMAGES {
         string id PK
         string user_id FK
-        string image_url "authorized upload"
-        string source_provider "backend managed"
+        string image_url
+        string source_provider
         boolean is_primary
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        timestamp created_at
+        timestamp updated_at
     }
     INTERNSHIP_ASSIGNMENTS {
         string id PK
@@ -1077,30 +1077,30 @@ erDiagram
         string start_date
         string end_date
         number daily_required_hours
-        string status "Admin managed"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        string status
+        timestamp created_at
+        timestamp updated_at
     }
     USER_AUTHENTICATIONS {
         string id PK
         string user_id FK
-        boolean email_verified "metadata only"
-        timestamp last_login_at "metadata only"
-        timestamp password_changed_at "metadata only"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        boolean email_verified
+        timestamp last_login_at
+        timestamp password_changed_at
+        timestamp created_at
+        timestamp updated_at
     }
     USER_SESSIONS {
         string id PK
         string user_id FK
         timestamp signed_in_at
         timestamp last_seen_at
-        timestamp signed_out_at "own workflow"
-        string status "own workflow"
+        timestamp signed_out_at
+        string status
     }
     SHIFTS {
         string id PK
-        string shift_name "Admin CRUD"
+        string shift_name
         string start_time
         string end_time
         number grace_period_minutes
@@ -1108,27 +1108,27 @@ erDiagram
     }
     HOLIDAYS {
         string id PK
-        string holiday_name "Admin CRUD"
+        string holiday_name
         string holiday_date
         string holiday_type
         string scope_type
         string department_id FK
         string team_id FK
         boolean is_working_day
-        string status "archive control"
-        string created_by FK "Admin actor"
-        string updated_by FK "Admin actor"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        string status
+        string created_by FK
+        string updated_by FK
+        timestamp created_at
+        timestamp updated_at
     }
     USER_SHIFT_ASSIGNMENTS {
         string id PK
         string user_id FK
         string shift_id FK
         string schedule_date
-        string assigned_by FK "Admin actor"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        string assigned_by FK
+        timestamp created_at
+        timestamp updated_at
     }
     ATTENDANCE {
         string id PK
@@ -1136,26 +1136,26 @@ erDiagram
         string shift_id FK
         string shift_assignment_id FK
         string attendance_date
-        timestamp time_in "authorized correction"
-        timestamp time_out "authorized correction"
-        string status "authorized correction"
-        number work_hours "server calculated"
+        timestamp time_in
+        timestamp time_out
+        string status
+        number work_hours
         number maximum_work_hours
         string approved_leave_id FK
         string leave_duration
         string supervisor_id FK
         string clock_in_source
         string clock_out_source
-        string verification_status "Admin decision"
+        string verification_status
         string verification_reason
-        string verified_by FK "Admin actor"
-        timestamp verified_at "backend managed"
-        string last_corrected_by FK "Admin actor"
-        timestamp last_corrected_at "backend managed"
+        string verified_by FK
+        timestamp verified_at
+        string last_corrected_by FK
+        timestamp last_corrected_at
     }
     LEAVE_TYPES {
         string id PK
-        string leave_type_name "Admin CRUD"
+        string leave_type_name
         number max_days_per_year
     }
     LEAVE_REQUESTS {
@@ -1164,33 +1164,33 @@ erDiagram
         string leave_type_id FK
         string start_date
         string end_date
-        number total_days "server calculated"
+        number total_days
         string leave_duration
         string reason
-        string status "Admin decision"
-        string approved_by FK "Admin actor"
+        string status
+        string approved_by FK
         string supervisor_id FK
         string decision_reason
-        timestamp submitted_at "backend managed"
-        timestamp review_started_at "backend managed"
-        timestamp decided_at "backend managed"
+        timestamp submitted_at
+        timestamp review_started_at
+        timestamp decided_at
     }
     LEAVE_REQUEST_ATTACHMENTS {
         string id PK
         string leave_request_id FK
         string uploaded_by FK
         string file_name
-        string file_url "authorized record"
+        string file_url
         string file_type
         number file_size_bytes
-        timestamp uploaded_at "backend managed"
+        timestamp uploaded_at
     }
     APPEAL_TYPES {
         string id PK
-        string type_code "read only"
-        string type_name "read only"
-        boolean requires_attendance "read only"
-        string status "read only"
+        string type_code
+        string type_name
+        boolean requires_attendance
+        string status
     }
     APPEALS {
         string id PK
@@ -1199,24 +1199,24 @@ erDiagram
         string appeal_type_id FK
         string summary
         string reason
-        string status "Admin decision"
-        string reviewed_by FK "Admin actor"
+        string status
+        string reviewed_by FK
         string supervisor_id FK
         string decision_reason
-        timestamp submitted_at "backend managed"
-        timestamp review_started_at "backend managed"
-        timestamp decided_at "backend managed"
-        timestamp deleted_at "Super Admin workflow"
-        string deleted_by FK "Super Admin actor"
+        timestamp submitted_at
+        timestamp review_started_at
+        timestamp decided_at
+        timestamp deleted_at
+        string deleted_by FK
         string deletion_reason
     }
     APPEAL_DECISIONS {
         string id PK
         string appeal_id FK
-        string decision "Admin decision"
+        string decision
         string reason
-        string decided_by FK "Admin actor"
-        timestamp decided_at "backend managed"
+        string decided_by FK
+        timestamp decided_at
         string supersedes_decision_id FK
     }
     APPEAL_ATTACHMENTS {
@@ -1224,10 +1224,10 @@ erDiagram
         string appeal_id FK
         string uploaded_by FK
         string file_name
-        string file_url "authorized record"
+        string file_url
         string file_type
         number file_size_bytes
-        timestamp uploaded_at "backend managed"
+        timestamp uploaded_at
     }
     TIME_MOTION_ENTRIES {
         string id PK
@@ -1237,32 +1237,32 @@ erDiagram
         string start_time
         string end_time
         string entry_type
-        string notes "organization read"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        string notes
+        timestamp created_at
+        timestamp updated_at
     }
     NOTIFICATIONS {
         string id PK
         string user_id FK
         string notification_type
-        string title "own or authorized"
-        string message "own or authorized"
+        string title
+        string message
         string related_record_type
         string related_record_id
-        timestamp read_at "own inbox"
-        timestamp created_at "backend managed"
+        timestamp read_at
+        timestamp created_at
     }
     LOGS {
         string id PK
         string actor_user_id FK
-        string action "organization read"
-        string entity_type "organization read"
+        string action
+        string entity_type
         string entity_id
-        string details "organization read"
-        json before_data "authorized read"
-        json after_data "authorized read"
+        string details
+        json before_data
+        json after_data
         string request_id
-        timestamp created_at "immutable"
+        timestamp created_at
     }
 
     ROLES ||--o{ USERS : "reads role for managed accounts"
@@ -1379,65 +1379,65 @@ This is the complete Super Admin access ERD, validated against the Dashboard, Ti
 erDiagram
     ROLES {
         string id PK
-        string role_name "Super Admin CRUD"
-        number role_level "authority order"
+        string role_name
+        number role_level
         string description
     }
     ORGANIZATIONAL_UNITS {
         string id PK
-        string unit_name "Division or unit label"
-        string unit_type "division or configured unit type"
-        string parent_unit_id FK "nested organization structure"
-        string status "archive control"
-        string created_by FK "privileged actor"
-        string updated_by FK "privileged actor"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        string unit_name
+        string unit_type
+        string parent_unit_id FK
+        string status
+        string created_by FK
+        string updated_by FK
+        timestamp created_at
+        timestamp updated_at
     }
     DEPARTMENTS {
         string id PK
-        string organizational_unit_id FK "division or parent unit"
-        string department_name "Department Name"
+        string organizational_unit_id FK
+        string department_name
         string description
-        string supervisor_id FK "Department Supervisor"
-        string status "Active Departments source"
-        string created_by FK "privileged actor"
-        string updated_by FK "privileged actor"
-        timestamp created_at "Date Created"
-        timestamp updated_at "backend managed"
+        string supervisor_id FK
+        string status
+        string created_by FK
+        string updated_by FK
+        timestamp created_at
+        timestamp updated_at
     }
     POSITIONS {
         string id PK
-        string position_name "Super Admin CRUD"
+        string position_name
         string department_id FK
         string description
-        string status "archive control"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        string status
+        timestamp created_at
+        timestamp updated_at
     }
     TEAMS {
         string id PK
-        string team_name "Team Name"
-        string department_id FK "Department selection"
-        string parent_team_id FK "Parent Team selection"
-        string supervisor_id FK "Supervisor selection"
-        string description "Team card description"
-        string status "archive control"
-        string created_by FK "privileged actor"
-        string updated_by FK "privileged actor"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        string team_name
+        string department_id FK
+        string parent_team_id FK
+        string supervisor_id FK
+        string description
+        string status
+        string created_by FK
+        string updated_by FK
+        timestamp created_at
+        timestamp updated_at
     }
     DEPARTMENT_MEMBERSHIPS {
         string id PK
         string department_id FK
         string user_id FK
-        string membership_role "member admin or supervisor"
+        string membership_role
         string start_date
         string end_date
-        string status "active or ended"
-        string assigned_by FK "privileged actor"
-        timestamp created_at "backend managed"
+        string status
+        string assigned_by FK
+        timestamp created_at
     }
     TEAM_MEMBERSHIPS {
         string id PK
@@ -1445,131 +1445,131 @@ erDiagram
         string user_id FK
         string start_date
         string end_date
-        string status "Members dialog selection"
-        string assigned_by FK "privileged actor"
-        timestamp created_at "backend managed"
+        string status
+        string assigned_by FK
+        timestamp created_at
     }
     USERS {
         string uid PK
-        string employee_number "searchable employee ID"
-        string first_name "Account first name"
-        string last_name "Account last name"
-        string email "Account email"
-        string role_id FK "Role selection"
-        string department_id FK "Department selection"
-        string current_team_id FK "Team selection"
-        string supervisor_id FK "Supervisor and reporting line"
-        string position_id FK "Organization Structure title"
+        string employee_number
+        string first_name
+        string last_name
+        string email
+        string role_id FK
+        string department_id FK
+        string current_team_id FK
+        string supervisor_id FK
+        string position_id FK
         string default_shift_id FK
-        timestamp access_expires_at "Valid Until"
-        string status "account lifecycle not UI Online Offline"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
-        timestamp deactivated_at "workflow managed"
-        string deactivated_by FK "privileged actor"
+        timestamp access_expires_at
+        string status
+        timestamp created_at
+        timestamp updated_at
+        timestamp deactivated_at
+        string deactivated_by FK
     }
     USER_IMAGES {
         string id PK
         string user_id FK
         string image_url
-        string source_provider "backend managed"
+        string source_provider
         boolean is_primary
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        timestamp created_at
+        timestamp updated_at
     }
     INTERNSHIP_ASSIGNMENTS {
         string id PK
         string user_id FK
         string start_date
         string end_date
-        number daily_required_hours "Required OJT calculation"
-        string status "Super Admin CRUD"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        number daily_required_hours
+        string status
+        timestamp created_at
+        timestamp updated_at
     }
     USER_AUTHENTICATIONS {
         string id PK
         string user_id FK
-        boolean email_verified "metadata and workflow"
-        timestamp last_login_at "metadata only"
-        timestamp password_changed_at "server managed"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        boolean email_verified
+        timestamp last_login_at
+        timestamp password_changed_at
+        timestamp created_at
+        timestamp updated_at
     }
     PASSWORD_RESET_TOKENS {
         string id PK
         string user_authentication_id FK
-        timestamp expires_at "metadata only"
-        timestamp used_at "metadata only"
-        timestamp revoked_at "revoke workflow"
-        timestamp created_at "backend managed"
+        timestamp expires_at
+        timestamp used_at
+        timestamp revoked_at
+        timestamp created_at
     }
     USER_SESSIONS {
         string id PK
         string user_id FK
         timestamp signed_in_at
         timestamp last_seen_at
-        timestamp signed_out_at "revoke workflow"
-        string status "Account UI Status source"
+        timestamp signed_out_at
+        string status
     }
     SHIFTS {
         string id PK
-        string shift_name "Normal Half Day AM or Half Day PM"
-        string start_time "weekly schedule legend"
-        string end_time "weekly schedule legend"
+        string shift_name
+        string start_time
+        string end_time
         number grace_period_minutes
         string department_id FK
     }
     HOLIDAYS {
         string id PK
-        string holiday_name "Holiday Name"
-        string holiday_date "calendar date"
-        string holiday_type "Regular Special or Company Observance"
+        string holiday_name
+        string holiday_date
+        string holiday_type
         string scope_type
         string department_id FK
         string team_id FK
         boolean is_working_day
-        string status "archive control"
-        string created_by FK "privileged actor"
-        string updated_by FK "privileged actor"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        string status
+        string created_by FK
+        string updated_by FK
+        timestamp created_at
+        timestamp updated_at
     }
     USER_SHIFT_ASSIGNMENTS {
         string id PK
         string user_id FK
         string shift_id FK
-        string schedule_date "weekly grid date"
-        string assigned_by FK "privileged actor"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        string schedule_date
+        string assigned_by FK
+        timestamp created_at
+        timestamp updated_at
     }
     ATTENDANCE {
         string id PK
         string user_id FK
         string shift_id FK
         string shift_assignment_id FK
-        string attendance_date "report and history date"
-        timestamp time_in "Time In and report value"
-        timestamp time_out "Time Out and report value"
-        string status "Present Late Absent Half Day or Excused"
-        number work_hours "Hours Rendered and Total Hours"
+        string attendance_date
+        timestamp time_in
+        timestamp time_out
+        string status
+        number work_hours
         number maximum_work_hours
         string approved_leave_id FK
         string leave_duration
         string supervisor_id FK
         string clock_in_source
         string clock_out_source
-        string verification_status "privileged decision"
+        string verification_status
         string verification_reason
-        string verified_by FK "privileged actor"
-        timestamp verified_at "backend managed"
-        string last_corrected_by FK "privileged actor"
-        timestamp last_corrected_at "backend managed"
+        string verified_by FK
+        timestamp verified_at
+        string last_corrected_by FK
+        timestamp last_corrected_at
     }
     LEAVE_TYPES {
         string id PK
-        string leave_type_name "Super Admin CRUD"
+        string leave_type_name
         number max_days_per_year
     }
     LEAVE_REQUESTS {
@@ -1578,59 +1578,59 @@ erDiagram
         string leave_type_id FK
         string start_date
         string end_date
-        number total_days "server calculated"
+        number total_days
         string leave_duration
         string reason
-        string status "privileged decision"
-        string approved_by FK "privileged actor"
+        string status
+        string approved_by FK
         string supervisor_id FK
         string decision_reason
-        timestamp submitted_at "backend managed"
-        timestamp review_started_at "backend managed"
-        timestamp decided_at "backend managed"
+        timestamp submitted_at
+        timestamp review_started_at
+        timestamp decided_at
     }
     LEAVE_REQUEST_ATTACHMENTS {
         string id PK
         string leave_request_id FK
         string uploaded_by FK
         string file_name
-        string file_url "authorized record"
+        string file_url
         string file_type
         number file_size_bytes
-        timestamp uploaded_at "backend managed"
+        timestamp uploaded_at
     }
     APPEAL_TYPES {
         string id PK
-        string type_code "Super Admin CRUD"
+        string type_code
         string type_name
         boolean requires_attendance
-        string status "archive control"
+        string status
     }
     APPEALS {
         string id PK
         string user_id FK
         string attendance_id FK
         string appeal_type_id FK
-        string summary "Appeal Summary"
-        string reason "Appeal Letter or Reason"
-        string status "Pending Approved or Rejected"
-        string reviewed_by FK "Reviewed By current snapshot"
+        string summary
+        string reason
+        string status
+        string reviewed_by FK
         string supervisor_id FK
         string decision_reason
-        timestamp submitted_at "backend managed"
-        timestamp review_started_at "backend managed"
-        timestamp decided_at "backend managed"
-        timestamp deleted_at "soft-delete workflow"
-        string deleted_by FK "privileged actor"
+        timestamp submitted_at
+        timestamp review_started_at
+        timestamp decided_at
+        timestamp deleted_at
+        string deleted_by FK
         string deletion_reason
     }
     APPEAL_DECISIONS {
         string id PK
         string appeal_id FK
-        string decision "approval rejection or override"
-        string reason "decision reason"
-        string decided_by FK "privileged actor"
-        timestamp decided_at "backend managed"
+        string decision
+        string reason
+        string decided_by FK
+        timestamp decided_at
         string supersedes_decision_id FK
     }
     APPEAL_ATTACHMENTS {
@@ -1638,45 +1638,45 @@ erDiagram
         string appeal_id FK
         string uploaded_by FK
         string file_name
-        string file_url "authorized record"
+        string file_url
         string file_type
         number file_size_bytes
-        timestamp uploaded_at "backend managed"
+        timestamp uploaded_at
     }
     TIME_MOTION_ENTRIES {
         string id PK
         string user_id FK
         string attendance_id FK
         string entry_date
-        string start_time "Hour range start"
-        string end_time "Hour range end"
-        string entry_type "Entry"
-        string notes "Notes"
-        timestamp created_at "backend managed"
-        timestamp updated_at "backend managed"
+        string start_time
+        string end_time
+        string entry_type
+        string notes
+        timestamp created_at
+        timestamp updated_at
     }
     NOTIFICATIONS {
         string id PK
         string user_id FK
         string notification_type
-        string title "authorized purpose"
-        string message "authorized purpose"
+        string title
+        string message
         string related_record_type
         string related_record_id
         timestamp read_at
-        timestamp created_at "backend managed"
+        timestamp created_at
     }
     LOGS {
         string id PK
-        string actor_user_id FK "Modified By"
-        string action "Create Update or Delete filter"
-        string entity_type "audited record type"
-        string entity_id "audited record ID"
-        string details "Audit Log Details"
-        json before_data "authorized audit"
-        json after_data "authorized audit"
+        string actor_user_id FK
+        string action
+        string entity_type
+        string entity_id
+        string details
+        json before_data
+        json after_data
         string request_id
-        timestamp created_at "Audit Log Date"
+        timestamp created_at
     }
 
     ROLES ||--o{ USERS : "configures user authority"
